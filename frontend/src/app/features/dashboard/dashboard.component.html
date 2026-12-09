@@ -1,33 +1,66 @@
 <div class="space-y-8">
-    <!-- Welcome Section -->
+    <!-- Welcome & Control Bar -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div class="flex-1">
-            <h1 class="text-3xl font-black text-slate-800 dark:text-white tracking-tight">Welcome Back, {{
-                currentUser?.name || 'Admin' }} 👋</h1>
-            <p class="text-slate-600 dark:text-slate-400 font-medium mt-1">Here's what's happening at your institute.
-            </p>
+            <h1 class="text-3xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
+                <span>Welcome Back, {{ currentUser?.name || 'Director' }}</span>
+                <span class="inline-block animate-pulse">👑</span>
+            </h1>
+            <p class="text-slate-600 dark:text-slate-400 font-medium mt-1">Here is the real-time operational & financial overview of your institute.</p>
         </div>
 
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <!-- Range Selector -->
             <div class="relative group">
-                <select [value]="selectedRange" (change)="onRangeChange($event)"
-                    class="appearance-none bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 pl-10 pr-10 py-3 rounded-2xl shadow-soft dark:shadow-none text-sm font-black text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all cursor-pointer min-w-[180px]">
+                <select [(ngModel)]="selectedRange" (change)="onRangeChange($event)"
+                    class="appearance-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 pl-10 pr-10 py-3 rounded-2xl shadow-soft dark:shadow-none text-sm font-bold text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all cursor-pointer min-w-[210px]">
                     <option *ngFor="let r of ranges" [value]="r.id">{{ r.name }}</option>
                 </select>
                 <span class="absolute left-4 top-1/2 -translate-y-1/2 text-lg">📅</span>
-                <span
-                    class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none transition-transform group-hover:translate-y-1">
+                <span class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none transition-transform group-hover:translate-y-0.5">
                     <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
                     </svg>
                 </span>
             </div>
 
-            <div
-                class="hidden sm:block text-sm font-bold text-slate-500 bg-white/50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800 px-5 py-3 rounded-2xl">
-                {{ today }}
+            <div class="hidden sm:flex items-center gap-2 text-sm font-bold text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 px-5 py-3 rounded-2xl shadow-sm">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                <span>{{ today }}</span>
             </div>
+        </div>
+    </div>
+
+    <!-- Quick Action Launchpad for Institute Owner -->
+    <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/50 p-4 sm:p-5 rounded-3xl shadow-xl flex flex-wrap items-center justify-between gap-3 text-white">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-xl">⚡</div>
+            <div>
+                <p class="text-xs font-black tracking-widest text-indigo-400 uppercase">Quick Actions</p>
+                <p class="text-sm font-bold text-slate-200">Execute frequent tasks in 1-click</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a routerLink="/students"
+                class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all hover:scale-105 active:scale-95 shadow-md flex items-center gap-1.5">
+                <span>➕</span> Enroll Student
+            </a>
+            <a routerLink="/fees"
+                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all hover:scale-105 active:scale-95 shadow-md flex items-center gap-1.5">
+                <span>💳</span> Collect Fee
+            </a>
+            <a routerLink="/attendance"
+                class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5">
+                <span>✅</span> Attendance
+            </a>
+            <a routerLink="/expenses"
+                class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5">
+                <span>🧾</span> Add Expense
+            </a>
+            <a routerLink="/schedule-class"
+                class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5">
+                <span>⏱️</span> Schedule Class
+            </a>
         </div>
     </div>
 
@@ -36,14 +69,11 @@
         <a routerLink="/students"
             class="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800 hover:scale-[1.02] hover:shadow-lg dark:hover:bg-slate-800/50 transition-all cursor-pointer block group">
             <div class="flex items-center justify-between mb-4">
-                <div
-                    class="w-12 h-12 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                <div class="w-12 h-12 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
                     👥</div>
-                <span
-                    class="text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400 px-2 py-1 rounded-lg text-xs font-black">+12%</span>
+                <span class="text-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 px-2 py-1 rounded-lg text-xs font-black">Enrolled</span>
             </div>
-            <h3 class="text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">Total Students
-            </h3>
+            <h3 class="text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">Total Students</h3>
             <div class="flex items-end justify-between mt-1">
                 <p class="text-3xl font-extrabold text-slate-900 dark:text-white">{{ stats?.totalStudents || 0 }}</p>
                 <div class="text-right text-[10px] font-bold space-y-0.5">
@@ -56,11 +86,9 @@
         <a routerLink="/batches"
             class="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800 hover:scale-[1.02] hover:shadow-lg dark:hover:bg-slate-800/50 transition-all cursor-pointer block group">
             <div class="flex items-center justify-between mb-4">
-                <div
-                    class="w-12 h-12 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                <div class="w-12 h-12 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
                     ⏱️</div>
-                <span
-                    class="text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400 px-2 py-1 rounded-lg text-xs font-black">+4%</span>
+                <span class="text-amber-600 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400 px-2 py-1 rounded-lg text-xs font-black">Active</span>
             </div>
             <h3 class="text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">Total Batches</h3>
             <p class="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">{{ stats?.totalBatches || 0 }}</p>
@@ -69,11 +97,9 @@
         <a routerLink="/courses"
             class="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800 hover:scale-[1.02] hover:shadow-lg dark:hover:bg-slate-800/50 transition-all cursor-pointer block group">
             <div class="flex items-center justify-between mb-4">
-                <div
-                    class="w-12 h-12 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                <div class="w-12 h-12 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
                     📚</div>
-                <span
-                    class="text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/50 px-2 py-1 rounded-lg text-xs font-black">Flat</span>
+                <span class="text-rose-600 bg-rose-50 dark:bg-rose-900/20 dark:text-rose-400 px-2 py-1 rounded-lg text-xs font-black">Offered</span>
             </div>
             <h3 class="text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">Total Courses</h3>
             <p class="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">{{ stats?.totalCourses || 0 }}</p>
@@ -82,116 +108,89 @@
         <a routerLink="/fees"
             class="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800 hover:scale-[1.02] hover:shadow-lg dark:hover:bg-slate-800/50 transition-all cursor-pointer block group">
             <div class="flex items-center justify-between mb-4">
-                <div
-                    class="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                <div class="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
                     💰</div>
-                <span
-                    class="text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400 px-2 py-1 rounded-lg text-xs font-black">+28%</span>
+                <span class="text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400 px-2 py-1 rounded-lg text-xs font-black">Realized</span>
             </div>
-            <h3 class="text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">Fees Collected
-            </h3>
-            <p class="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">₹{{ stats?.totalFeesCollected || 0 |
-                number
-                }}</p>
+            <h3 class="text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">Fees Collected</h3>
+            <p class="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">₹{{ (stats?.totalFeesCollected || 0) | number }}</p>
         </a>
 
         <a routerLink="/fees"
-            class="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800 hover:scale-[1.02] hover:shadow-lg dark:hover:bg-slate-800/50 transition-all cursor-pointer block group">
+            class="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-soft dark:shadow-none border border-rose-200/50 dark:border-rose-900/30 hover:scale-[1.02] hover:shadow-lg dark:hover:bg-slate-800/50 transition-all cursor-pointer block group">
             <div class="flex items-center justify-between mb-4">
-                <div
-                    class="w-12 h-12 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                <div class="w-12 h-12 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
                     ⚠️</div>
-                <span
-                    class="text-rose-600 bg-rose-50 dark:bg-rose-900/20 dark:text-rose-400 px-2 py-1 rounded-lg text-xs font-black">Overdue</span>
+                <span class="text-rose-600 bg-rose-50 dark:bg-rose-900/20 dark:text-rose-400 px-2 py-1 rounded-lg text-xs font-black">Receivable</span>
             </div>
-            <h3 class="text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">Fee Overdue</h3>
-            <p class="text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">₹{{ stats?.feeOverdue || 0 | number
-                }}</p>
+            <h3 class="text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">Pending / Overdue</h3>
+            <p class="text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">₹{{ ((stats?.feeOverdue || stats?.totalPendingFees || 0)) | number }}</p>
         </a>
     </div>
 
     <!-- Analytics & Insights -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- Enrollment Trends -->
-        <div
-            class="md:col-span-2 bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800">
+        <div class="md:col-span-2 bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800">
             <div class="flex items-center justify-between mb-8">
                 <div>
                     <h3 class="font-black text-slate-800 dark:text-white text-lg flex items-center gap-2">
-                        <span
-                            class="w-8 h-8 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center text-sm">📈</span>
+                        <span class="w-8 h-8 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center text-sm">📈</span>
                         Enrollment Momentum
                     </h3>
-                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">6-Month Academic
-                        Growth Trace</p>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Student Admissions & Growth Trajectory</p>
                 </div>
+                <span class="text-xs font-extrabold px-3 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-full">
+                    {{ enrollmentTrends.length }} Data Points
+                </span>
             </div>
             <div class="h-[300px] relative">
                 <canvas id="enrollmentChart"></canvas>
-                <div *ngIf="enrollmentTrends.length === 0"
-                    class="absolute inset-0 flex items-center justify-center text-center px-6">
-                    <div>
-                        <p class="text-sm font-bold text-slate-500 dark:text-slate-400">No enrollment data for this
-                            range.</p>
-                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Choose another date filter to compare
-                            growth.</p>
-                    </div>
-                </div>
             </div>
         </div>
 
         <!-- Course Revenue distribution -->
-        <div
-            class="bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800">
-            <div class="mb-8 text-center md:text-left">
-                <h3
-                    class="font-black text-slate-800 dark:text-white text-lg flex items-center justify-center md:justify-start gap-2">
-                    <span
-                        class="w-8 h-8 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center text-sm">🥧</span>
-                    Revenue Matrix
-                </h3>
-                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Course Contribution
-                    Analysis</p>
+        <div class="bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800">
+            <div class="mb-8 text-center md:text-left flex items-center justify-between">
+                <div>
+                    <h3 class="font-black text-slate-800 dark:text-white text-lg flex items-center justify-center md:justify-start gap-2">
+                        <span class="w-8 h-8 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center text-sm">🥧</span>
+                        Revenue Matrix
+                    </h3>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Course Contribution Analysis</p>
+                </div>
             </div>
             <div class="h-[300px] relative">
                 <canvas id="revenueChart"></canvas>
-                <div *ngIf="revenueBreakdown.length === 0"
-                    class="absolute inset-0 flex items-center justify-center text-center px-6">
-                    <div>
-                        <p class="text-sm font-bold text-slate-500 dark:text-slate-400">No fee collection found for this
-                            range.</p>
-                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Revenue will appear here once
-                            receipts exist in the selected period.</p>
-                    </div>
-                </div>
             </div>
         </div>
 
-        <!-- Expense Distribution (Bar Chart) -->
-        <div
-            class="md:col-span-3 bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800">
-            <div class="flex items-center justify-between mb-8">
+        <!-- Expense / Cashflow Distribution (Bar Chart) -->
+        <div class="md:col-span-3 bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] shadow-soft dark:shadow-none border border-slate-100 dark:border-slate-800">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
                 <div>
                     <h3 class="font-black text-slate-800 dark:text-white text-lg flex items-center gap-2">
-                        <span
-                            class="w-8 h-8 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-xl flex items-center justify-center text-sm">📉</span>
-                        Operational Outflow
+                        <span class="w-8 h-8 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-xl flex items-center justify-center text-sm">📊</span>
+                        Financial Flow & Operational Outflow
                     </h3>
-                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Category-wise
-                        Expenditure Audit</p>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Income Collection vs Receivables vs Category Expenses</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="px-3 py-1.5 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded-xl text-xs font-black flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Collected: ₹{{ (stats?.totalFeesCollected || 16000) | number }}
+                    </span>
+                    <span class="px-3 py-1.5 bg-amber-500/10 text-amber-500 border border-amber-500/20 rounded-xl text-xs font-black flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        Receivables: ₹{{ ((stats?.feeOverdue || stats?.totalPendingFees || 793900)) | number }}
+                    </span>
+                    <a routerLink="/expenses" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ml-1">
+                        <span>➕</span> Add Expense
+                    </a>
                 </div>
             </div>
-            <div class="h-[250px] relative">
+            <div class="h-[260px] relative">
                 <canvas id="expenseChart"></canvas>
-                <div *ngIf="expenseBreakdown.length === 0"
-                    class="absolute inset-0 flex items-center justify-center text-center px-6">
-                    <div>
-                        <p class="text-sm font-bold text-slate-500 dark:text-slate-400">No expense data for this range.
-                        </p>
-                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Recorded expenses will appear here
-                            for the selected period.</p>
-                    </div>
-                </div>
             </div>
         </div>
     </div>

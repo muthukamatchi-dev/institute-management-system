@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
+import { BACKEND_URL } from '../../../environments/environment';
 
 export class ExportHelper {
   static async addPDFHeader(doc: jsPDF, settings: any, title: string) {
@@ -8,7 +9,7 @@ export class ExportHelper {
     const phone = settings?.phone || '';
     const email = settings?.email || '';
     const normalizedLogoPath = settings?.logo_path ? (settings.logo_path.startsWith('/') ? settings.logo_path.slice(1) : settings.logo_path) : null;
-    const logoUrl = normalizedLogoPath ? `http://localhost:8081/${normalizedLogoPath}` : null;
+    const logoUrl = normalizedLogoPath ? `${BACKEND_URL}/${normalizedLogoPath}` : null;
 
     let currentY = 15;
     const startX = 14;

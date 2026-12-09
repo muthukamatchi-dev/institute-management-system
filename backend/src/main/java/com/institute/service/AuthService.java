@@ -396,4 +396,102 @@ public class AuthService {
         }
         return false;
     }
+
+    /**
+     * Dev / Test auto-login directly by user ID without password requirement.
+     * Searches User, Staff, and Student tables by ID.
+     */
+    public Map<String, Object> loginAsUserId(Long userId, String userType) {
+        String tenantId = TenantContext.getTenantId();
+        if (tenantId == null || tenantId.isEmpty()) {
+            tenantId = "DEFAULT";
+        }
+
+        // 1. Try User table (admin, super admin, standard user)
+        if (userType == null || "user".equalsIgnoreCase(userType)) {
+            Optional<User> userOpt = userRepository.findById(userId);
+            if (userOpt.isPresent()) {
+                User user = userOpt.get();
+                String token = UUID.randomUUID().toString().replace("-", "");
+                user.setToken(token);
+                user.setLastLogin(LocalDateTime.now());
+                userRepository.save(user);
+
+                String normalizedRole = normalizeRoleName(user.getRole() != null ? user.getRole().getRoleName() : null);
+
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("id", user.getId());
+                result.put("name", user.getFullName() != null ? user.getFullName() : user.getUsername());
+                result.put("email", user.getEmail());
+                result.put("username", user.getUsername());
+                result.put("role", normalizedRole);
+                result.put("role_name", normalizedRole);
+                result.put("token", token);
+                result.put("type", "user");
+                result.put("tenant_id", user.getTenantId() != null ? user.getTenantId() : tenantId);
+                result.put("branch_id", user.getBranchId());
+                result.put("is_read_only", false);
+                result.put("jwt_token", createJwtToken(result, user.getUsername()));
+                return result;
+            }
+        }
+
+        // 2. Try Staff table
+        if (userType == null || "staff".equalsIgnoreCase(userType)) {
+            Optional<Staff> staffOpt = staffRepository.findById(userId);
+            if (staffOpt.isPresent()) {
+                Staff staff = staffOpt.get();
+                String token = UUID.randomUUID().toString().replace("-", "");
+                staff.setToken(token);
+                staff.setLastLogin(LocalDateTime.now());
+                staffRepository.save(staff);
+
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("id", staff.getId());
+                result.put("name", staff.getName());
+                result.put("email", staff.getEmail());
+                result.put("staff_id", staff.getStaffId());
+                result.put("username", staff.getStaffId());
+                result.put("role", "staff");
+                result.put("role_name", "Staff");
+                result.put("token", token);
+                result.put("type", "staff");
+                result.put("tenant_id", staff.getTenantId() != null ? staff.getTenantId() : tenantId);
+                result.put("branch_id", staff.getBranchId());
+                result.put("is_read_only", false);
+                result.put("jwt_token", createJwtToken(result, staff.getStaffId()));
+                return result;
+            }
+        }
+
+        // 3. Try Student table
+        if (userType == null || "student".equalsIgnoreCase(userType)) {
+            Optional<Student> studentOpt = studentRepository.findById(userId);
+            if (studentOpt.isPresent()) {
+                Student student = studentOpt.get();
+                String token = UUID.randomUUID().toString().replace("-", "");
+                student.setToken(token);
+                student.setLastLogin(LocalDateTime.now());
+                studentRepository.save(student);
+
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("id", student.getId());
+                result.put("name", student.getName());
+                result.put("email", student.getEmail());
+                result.put("reg_number", student.getRegNumber());
+                result.put("username", student.getRegNumber());
+                result.put("role", "student");
+                result.put("role_name", "Student");
+                result.put("token", token);
+                result.put("type", "student");
+                result.put("tenant_id", student.getTenantId() != null ? student.getTenantId() : tenantId);
+                result.put("branch_id", student.getBranchId());
+                result.put("is_read_only", false);
+                result.put("jwt_token", createJwtToken(result, student.getRegNumber()));
+                return result;
+            }
+        }
+
+        return null;
+    }
 }

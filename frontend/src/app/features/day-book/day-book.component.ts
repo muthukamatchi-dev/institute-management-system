@@ -113,20 +113,25 @@ import { PlanService } from '../../services/plan.service';
               <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mb-6">Glance at student attendance percentage</p>
               
               <!-- Circular Gauge Chart -->
-              <div class="flex justify-center items-center py-6 relative">
-                <svg class="w-36 h-36 transform -rotate-90">
-                  <circle cx="72" cy="72" r="62" stroke="currentColor" stroke-width="12" class="text-slate-100 dark:text-slate-800" fill="transparent" />
-                  <circle cx="72" cy="72" r="62" stroke="currentColor" stroke-width="12" 
-                          [attr.stroke-dasharray]="389.5"
-                          [attr.stroke-dashoffset]="389.5 - (389.5 * (dayBookData?.studentAttendance?.percentage || 0)) / 100"
-                          class="text-primary-600 dark:text-primary-500 transition-all duration-1000 ease-out" 
+              <div class="flex justify-center items-center py-4 relative">
+                <svg class="w-44 h-44 overflow-visible" viewBox="0 0 160 160">
+                  <!-- Background Track -->
+                  <circle cx="80" cy="80" r="60" stroke-width="12" class="stroke-slate-200 dark:stroke-slate-800" fill="transparent" />
+                  <circle cx="80" cy="80" r="60" stroke-width="12" class="stroke-primary-500/10 dark:stroke-primary-500/20" fill="transparent" />
+                  
+                  <!-- Progress Bar -->
+                  <circle cx="80" cy="80" r="60" stroke-width="12" stroke-linecap="round"
+                          class="stroke-primary-600 dark:stroke-primary-500 transition-all duration-1000 ease-out" 
+                          transform="rotate(-90 80 80)"
+                          [attr.stroke-dasharray]="377"
+                          [attr.stroke-dashoffset]="377 - (377 * (dayBookData?.studentAttendance?.percentage || 0)) / 100"
                           fill="transparent" />
                 </svg>
-                <div class="absolute flex flex-col items-center justify-center">
-                  <span class="text-2xl font-black text-slate-800 dark:text-white leading-none">
+                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span class="text-3xl font-black text-slate-800 dark:text-white leading-none">
                     {{ (dayBookData?.studentAttendance?.percentage || 0) | number:'1.0-1' }}%
                   </span>
-                  <span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Present Rate</span>
+                  <span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1.5">Present Rate</span>
                 </div>
               </div>
             </div>

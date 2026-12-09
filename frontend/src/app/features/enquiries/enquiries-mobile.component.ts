@@ -10,10 +10,12 @@ import { CustomFieldsRendererComponent } from '../../shared/ui/custom-fields-ren
 import { EnquiriesComponent } from './enquiries.component';
 import { HttpClient } from '@angular/common/http';
 
+import { SearchableSelectComponent } from '../../shared/ui/searchable-select.component';
+
 @Component({
   selector: 'app-enquiries-mobile',
   standalone: true,
-  imports: [CommonModule, FormsModule, ModalComponent, DatePickerComponent, CustomFieldsRendererComponent],
+  imports: [CommonModule, FormsModule, ModalComponent, DatePickerComponent, CustomFieldsRendererComponent, SearchableSelectComponent],
   templateUrl: './enquiries-mobile.component.html'
 })
 export class EnquiriesMobileComponent extends EnquiriesComponent {

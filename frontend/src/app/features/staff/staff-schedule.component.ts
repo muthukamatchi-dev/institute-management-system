@@ -210,48 +210,15 @@ import { ToastService } from '../../services/toast.service';
           </div>
 
           <div *ngIf="newSchedule.targetType === 'batch'" class="space-y-2">
-            <div class="flex items-center justify-between ml-1">
-              <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest">Course <span class="text-rose-500">*</span></label>
-              <span *ngIf="excludedCoursesCount > 0" class="text-[9px] font-bold text-slate-400 dark:text-slate-500">
-                ({{ excludedCoursesCount }} {{ isWeekendDay() ? 'weekday' : 'weekend' }} course{{ excludedCoursesCount > 1 ? 's' : '' }} hidden)
-              </span>
-            </div>
-            <app-searchable-select
-              [(modelValue)]="newSchedule.course_id"
-              [options]="availableCourses"
-              placeholder="Select Course..."
-              labelKey="name"
-              subLabelKey="subInfo"
-              (onChange)="onCourseChange()"
-            ></app-searchable-select>
-          </div>
-
-          <div *ngIf="newSchedule.targetType === 'batch'" class="space-y-2">
             <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Select Batch <span class="text-rose-500">*</span></label>
             <app-searchable-select
               [(modelValue)]="newSchedule.batch_id"
               [options]="filteredBatches"
               placeholder="Select Batch..."
+              searchPlaceholder="Search batch name..."
               labelKey="batch_name"
-              subLabelKey="course_name"
-              (onChange)="onBatchChange($event)"
-            ></app-searchable-select>
-          </div>
-
-          <div *ngIf="newSchedule.targetType === 'student'" class="space-y-2">
-            <div class="flex items-center justify-between ml-1">
-              <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest">Course <span class="text-rose-500">*</span></label>
-              <span *ngIf="excludedCoursesCount > 0" class="text-[9px] font-bold text-slate-400 dark:text-slate-500">
-                ({{ excludedCoursesCount }} {{ isWeekendDay() ? 'weekday' : 'weekend' }} course{{ excludedCoursesCount > 1 ? 's' : '' }} hidden)
-              </span>
-            </div>
-            <app-searchable-select
-              [(modelValue)]="newSchedule.course_id"
-              [options]="availableCourses"
-              placeholder="Select Course..."
-              labelKey="name"
               subLabelKey="subInfo"
-              (onChange)="onCourseChange()"
+              (onChange)="onBatchChange($event)"
             ></app-searchable-select>
           </div>
 
@@ -261,8 +228,9 @@ import { ToastService } from '../../services/toast.service';
               [(modelValue)]="newSchedule.student_id"
               [options]="filteredStudents"
               placeholder="Select Student..."
+              searchPlaceholder="Search student name..."
               labelKey="name"
-              subLabelKey="course_name"
+              subLabelKey="subInfo"
               (onChange)="onStudentChange($event)"
             ></app-searchable-select>
           </div>
@@ -382,25 +350,25 @@ export class StaffScheduleComponent implements OnInit {
   }
 
   get filteredBatches() {
-    const allowedCourseIds = new Set(this.availableCourses.map((c: any) => String(c.id)));
-    const dayBatches = this.myBatches.filter((batch: any) => allowedCourseIds.has(String(batch.course_id)));
-    if (!this.newSchedule.course_id) return dayBatches;
-    return dayBatches.filter((batch: any) => String(batch.course_id) === String(this.newSchedule.course_id));
+    return this.myBatches;
   }
 
   get filteredStudents() {
-    const allowedCourseIds = new Set(this.availableCourses.map((c: any) => String(c.id)));
-    const dayStudents = this.myStudents.filter((student: any) => allowedCourseIds.has(String(student.course_id)));
-    if (!this.newSchedule.course_id) return dayStudents;
-    return dayStudents.filter((student: any) => String(student.course_id) === String(this.newSchedule.course_id));
+    return this.myStudents;
   }
 
   loadSchedule() {
     this.loading = true;
     const date = this.selectedDate;
-    this.dataService.getMyScheduleWithStaff(date, this.isAdmin ? this.selectedStaffId : undefined).subscribe(res => {
-      this.schedule = res.data ?? [];
-      this.loading = false;
+    this.dataService.getMyScheduleWithStaff(date, this.isAdmin ? this.selectedStaffId : undefined).subscribe({
+      next: (res) => {
+        this.schedule = res.data ?? [];
+        this.loading = false;
+      },
+      error: () => {
+        this.schedule = [];
+        this.loading = false;
+      }
     });
   }
 
@@ -454,11 +422,17 @@ export class StaffScheduleComponent implements OnInit {
       this.ensureSelectedCourseStillValid();
     });
     this.dataService.getMyBatches().subscribe(res => {
-      this.myBatches = res.data ?? [];
+      this.myBatches = (res.data ?? []).map((b: any) => ({
+        ...b,
+        subInfo: [b.course_name, b.timing].filter(Boolean).join(' • ')
+      }));
       this.ensureSelectedTargetStillValid();
     });
     this.dataService.getMyStudents().subscribe(res => {
-      this.myStudents = (res.data ?? []).filter((s: any) => !s.batch_id || s.batch_id == 0);
+      this.myStudents = (res.data ?? []).filter((s: any) => !s.batch_id || s.batch_id == 0).map((st: any) => ({
+        ...st,
+        subInfo: [st.course_name, st.timing].filter(Boolean).join(' • ')
+      }));
       this.ensureSelectedTargetStillValid();
     });
   }
@@ -509,8 +483,14 @@ export class StaffScheduleComponent implements OnInit {
   onStaffOnLeaveChange() {
     if (this.newSchedule.staff_on_leave_id) {
       this.dataService.getStaffResources(this.newSchedule.staff_on_leave_id).subscribe(res => {
-        this.myBatches = res.data.batches ?? [];
-        this.myStudents = (res.data.students ?? []).filter((s: any) => !s.batch_id || s.batch_id == 0);
+        this.myBatches = (res.data.batches ?? []).map((b: any) => ({
+          ...b,
+          subInfo: [b.course_name, b.timing].filter(Boolean).join(' • ')
+        }));
+        this.myStudents = (res.data.students ?? []).filter((s: any) => !s.batch_id || s.batch_id == 0).map((st: any) => ({
+          ...st,
+          subInfo: [st.course_name, st.timing].filter(Boolean).join(' • ')
+        }));
         this.myCourses = this.buildCourseOptions(this.myBatches, this.myStudents);
         this.ensureSelectedCourseStillValid();
         this.ensureSelectedTargetStillValid();
@@ -535,48 +515,27 @@ export class StaffScheduleComponent implements OnInit {
   onTargetTypeChange() {
     this.newSchedule.batch_id = null;
     this.newSchedule.student_id = null;
+    this.newSchedule.course_id = null;
     this.newSchedule.start_time = '';
     this.newSchedule.end_time = '';
     this.ensureSelectedCourseStillValid();
   }
 
   onCourseChange() {
-    if (this.newSchedule.targetType === 'batch') {
-      const selectedBatch = this.filteredBatches.find((batch: any) => String(batch.id) === String(this.newSchedule.batch_id));
-      if (!selectedBatch) {
-        this.newSchedule.batch_id = null;
-        if (this.filteredBatches.length === 1) {
-          this.onBatchChange(this.filteredBatches[0]);
-        } else {
-          this.newSchedule.start_time = '';
-          this.newSchedule.end_time = '';
-        }
-      } else {
-        this.onBatchChange(selectedBatch);
-      }
-    } else {
-      const selectedStudent = this.filteredStudents.find((student: any) => String(student.id) === String(this.newSchedule.student_id));
-      if (!selectedStudent) {
-        this.newSchedule.student_id = null;
-        if (this.filteredStudents.length === 1) {
-          this.onStudentChange(this.filteredStudents[0]);
-        } else {
-          this.newSchedule.start_time = '';
-          this.newSchedule.end_time = '';
-        }
-      } else {
-        this.onStudentChange(selectedStudent);
-      }
-    }
+    // Retained for backwards compatibility if needed
   }
 
   onBatchChange(selectedBatch: any) {
-    this.newSchedule.batch_id = selectedBatch?.id ?? null;
+    const batch = (selectedBatch && typeof selectedBatch === 'object')
+      ? selectedBatch
+      : this.myBatches.find((b: any) => String(b.id) === String(selectedBatch || this.newSchedule.batch_id));
+
+    this.newSchedule.batch_id = batch?.id ?? selectedBatch ?? null;
     this.newSchedule.student_id = null;
-    this.newSchedule.course_id = selectedBatch?.course_id ?? this.newSchedule.course_id ?? null;
+    this.newSchedule.course_id = batch?.course_id ?? null;
 
     // Auto-populate start/end time from batch timing
-    const timingStr = this.extractTiming(selectedBatch);
+    const timingStr = this.extractTiming(batch);
     if (timingStr) {
       const { from, to } = this.parseTimingTo24h(timingStr);
       if (from) this.newSchedule.start_time = from;
@@ -585,12 +544,16 @@ export class StaffScheduleComponent implements OnInit {
   }
 
   onStudentChange(selectedStudent: any) {
-    this.newSchedule.student_id = selectedStudent?.id ?? null;
+    const student = (selectedStudent && typeof selectedStudent === 'object')
+      ? selectedStudent
+      : this.myStudents.find((s: any) => String(s.id) === String(selectedStudent || this.newSchedule.student_id));
+
+    this.newSchedule.student_id = student?.id ?? selectedStudent ?? null;
     this.newSchedule.batch_id = null;
-    this.newSchedule.course_id = selectedStudent?.course_id ?? this.newSchedule.course_id ?? null;
+    this.newSchedule.course_id = student?.course_id ?? null;
 
     // Auto-populate start/end time from one:one student timing
-    const timingStr = this.extractTiming(selectedStudent);
+    const timingStr = this.extractTiming(student);
     if (timingStr) {
       const { from, to } = this.parseTimingTo24h(timingStr);
       if (from) this.newSchedule.start_time = from;
@@ -610,19 +573,6 @@ export class StaffScheduleComponent implements OnInit {
       return;
     }
 
-    if (!this.newSchedule.course_id) {
-      this.toastService.warning('Please select a course.');
-      return;
-    }
-
-    const selectedCourse = this.myCourses.find((c: any) => String(c.id) === String(this.newSchedule.course_id));
-    if (selectedCourse && !this.isCourseScheduledForDate(selectedCourse, this.selectedDate)) {
-      const scheduleType = selectedCourse.scheduleType || selectedCourse.schedule_type || 'Weekdays';
-      const dayName = this.getSelectedDayName();
-      this.toastService.warning(`Cannot schedule "${selectedCourse.name}": It is a ${scheduleType} course and cannot be scheduled on ${dayName}.`);
-      return;
-    }
-
     if (this.newSchedule.targetType === 'batch' && !this.newSchedule.batch_id) {
       this.toastService.warning('Please select a batch.');
       return;
@@ -631,6 +581,16 @@ export class StaffScheduleComponent implements OnInit {
     if (this.newSchedule.targetType === 'student' && !this.newSchedule.student_id) {
       this.toastService.warning('Please select a student.');
       return;
+    }
+
+    if (this.newSchedule.course_id) {
+      const selectedCourse = this.myCourses.find((c: any) => String(c.id) === String(this.newSchedule.course_id));
+      if (selectedCourse && !this.isCourseScheduledForDate(selectedCourse, this.selectedDate)) {
+        const scheduleType = selectedCourse.scheduleType || selectedCourse.schedule_type || 'Weekdays';
+        const dayName = this.getSelectedDayName();
+        this.toastService.warning(`Cannot schedule "${selectedCourse.name}": It is a ${scheduleType} course and cannot be scheduled on ${dayName}.`);
+        return;
+      }
     }
 
     const payload = { ...this.newSchedule };
@@ -823,15 +783,7 @@ export class StaffScheduleComponent implements OnInit {
   }
 
   private ensureSelectedCourseStillValid() {
-    if (!this.newSchedule.course_id) {
-      return;
-    }
-    const exists = this.availableCourses.some((course: any) => String(course.id) === String(this.newSchedule.course_id));
-    if (!exists) {
-      this.newSchedule.course_id = null;
-      this.newSchedule.batch_id = null;
-      this.newSchedule.student_id = null;
-    }
+    this.ensureSelectedTargetStillValid();
   }
 
   private ensureSelectedTargetStillValid() {

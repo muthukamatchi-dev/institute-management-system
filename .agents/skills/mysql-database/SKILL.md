@@ -2,7 +2,7 @@
 name: mysql-database
 description: >-
   Provides the exact credentials, binary location, and command templates for connecting to the local
-  MySQL database for Classivo / Institute Management (institute_db).
+  MySQL database for LearnNexa / Institute Management (institute_db).
 ---
 
 # MySQL Database Access Guide

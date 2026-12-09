@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.nio.file.Path;
@@ -13,8 +14,8 @@ import java.nio.file.Paths;
 
 /**
  * Web Configuration
- * Migrated from: .htaccess + Apache static file serving
  * Serves uploaded files (syllabi, images, study materials) from /uploads/**
+ * Serves Angular frontend production bundle from classpath:/static/
  */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
@@ -34,6 +35,15 @@ public class WebConfig implements WebMvcConfigurer {
         }
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations(location);
+
+        // Serve Angular production static bundle from classpath:/static/
+        registry.addResourceHandler("/**")
+                .addResourceLocations("classpath:/static/");
+    }
+
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry) {
+        registry.addViewController("/").setViewName("forward:/index.html");
     }
 
     @Override

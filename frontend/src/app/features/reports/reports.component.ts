@@ -1,948 +1,1315 @@
-import { Component, OnInit } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DataService } from '../../services/data.service';
 import { BranchContextService } from '../../services/branch-context.service';
-import { Observable, forkJoin, Subscription } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 import jsPDF from 'jspdf';
 import { ToastService } from '../../services/toast.service';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
-
-interface ReportItem {
-  id: string;
-  title: string;
-  description: string;
-  icon: string;
-  category: 'Financial' | 'Academic' | 'Student' | 'Operations';
-  isLive: boolean;
-}
+import Chart from 'chart.js/auto';
 
 import { SearchableSelectComponent } from '../../shared/ui/searchable-select.component';
 import { ExportHelper } from '../../shared/utils/export-helper';
 import { BrandingHeaderComponent } from '../../shared/ui/branding-header.component';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 
+export interface ReportItem {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  category: 'Student' | 'Financial' | 'Attendance' | 'Academic' | 'Courses & Batches' | 'Faculty & Timetable' | 'Executive & Branches';
+  badge?: string;
+}
+
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [CommonModule, FormsModule, SearchableSelectComponent, DatePickerComponent],
+  imports: [CommonModule, FormsModule, SearchableSelectComponent, DatePickerComponent, BrandingHeaderComponent],
   templateUrl: 'reports.component.html',
   styles: [`
     .fade-in {
-      animation: fadeIn 0.4s ease-out;
+      animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     }
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(10px); }
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
     .shadow-soft {
-      box-shadow: 0 10px 40px -10px rgba(0,0,0,0.05);
+      box-shadow: 0 10px 40px -10px rgba(0,0,0,0.06);
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-report-area, #printable-report-area * {
+        visibility: visible;
+      }
+      #printable-report-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 0;
+        margin: 0;
+      }
+      .no-print {
+        display: none !important;
+      }
     }
   `]
 })
-export class ReportsComponent implements OnInit {
-  categories: ReportItem['category'][] = ['Financial', 'Academic', 'Student', 'Operations'];
+export class ReportsComponent implements OnInit, OnDestroy {
+  @ViewChild('reportCanvas') reportCanvas?: ElementRef<HTMLCanvasElement>;
+  private chartInstance: any = null;
 
-  reports: ReportItem[] = [
-    { id: 'profit-loss', title: 'Profit & Loss', description: 'Net earnings versus operational costs.', icon: '💰', category: 'Financial', isLive: true },
-    { id: 'fees-diary', title: 'Fees Diary', description: 'Complete ledger of all collected fees.', icon: '📒', category: 'Financial', isLive: true },
-    { id: 'expenses', title: 'Expenses Report', description: 'Detailed breakdown of institute costs.', icon: '💸', category: 'Financial', isLive: true },
-
-    { id: 'attendance-glancer', title: 'Attendance Glancer', description: 'Bird-eye view of student presence.', icon: '👀', category: 'Academic', isLive: true },
-    { id: 'batch-performance', title: 'Batch Performance', description: 'Syllabus progress and test scores.', icon: '🎯', category: 'Academic', isLive: true },
-    { id: 'course-index', title: 'Course Revenue Index', description: 'Which courses are driving growth.', icon: '💎', category: 'Academic', isLive: true },
-
-    { id: 'enrollment-trends', title: 'Enrollment Trends', description: 'New registrations over time mapped.', icon: '📈', category: 'Student', isLive: true },
-    { id: 'student-demographics', title: 'Student Map', description: 'Geographic and background analysis.', icon: '🗺️', category: 'Student', isLive: true },
-
-    { id: 'system-logs', title: 'Audit Logs', description: 'System-wide activity and changes.', icon: '🛡️', category: 'Operations', isLive: true },
-    { id: 'staff-activity', title: 'Staff Worklog', description: 'Monitoring administrative efficiency.', icon: '👥', category: 'Operations', isLive: true }
+  categories: ReportItem['category'][] = [
+    'Student',
+    'Financial',
+    'Attendance',
+    'Academic',
+    'Courses & Batches',
+    'Faculty & Timetable',
+    'Executive & Branches'
   ];
 
+  reports: ReportItem[] = [
+    // 1. Student Reports
+    { id: 'student-master', title: 'Student Master Directory', description: 'Comprehensive student directory with full contacts, courses & status.', icon: '👨‍🎓', category: 'Student', badge: 'Essential' },
+    { id: 'student-admissions', title: 'New Admissions & Growth', description: 'Registration velocity and enrollment trends across time.', icon: '📈', category: 'Student' },
+    { id: 'student-defaulters', title: 'Fee Defaulters & Overdue Dues', description: 'Actionable list of students with pending balances and overdue days.', icon: '⚠️', category: 'Student', badge: 'Actionable' },
+    { id: 'student-demographics', title: 'Student Demographics & Map', description: 'Geographic, gender, and background distribution of students.', icon: '🗺️', category: 'Student' },
+
+    // 2. Financial Reports
+    { id: 'fees-collection', title: 'Fee Collection Register', description: 'Detailed receipt ledger with payment mode share (Cash, UPI, Card).', icon: '💳', category: 'Financial', badge: 'Live' },
+    { id: 'fees-realization', title: 'Course Fee Realization', description: 'Expected fees vs collected vs outstanding by course & batch.', icon: '🎯', category: 'Financial' },
+    { id: 'profit-loss', title: 'Profit & Loss Statement', description: 'Total revenue receipts versus operational expenses and net margins.', icon: '💰', category: 'Financial' },
+    { id: 'expenses', title: 'Operational Expenses Register', description: 'Categorized breakdown of institute expenditures and vouchers.', icon: '💸', category: 'Financial' },
+
+    // 3. Attendance Reports
+    { id: 'attendance-summary', title: 'Student Attendance Summary', description: 'Longitudinal session presence, absence counts, and percentages.', icon: '📊', category: 'Attendance', badge: 'Core' },
+    { id: 'daily-attendance', title: 'Daily Attendance & Absentees', description: 'Daily roll-call calling list with parent mobile numbers.', icon: '📋', category: 'Attendance', badge: 'Calling' },
+    { id: 'low-attendance', title: 'Low Attendance Defaulters (<75%)', description: 'Early-warning radar for students falling below minimum presence.', icon: '🚨', category: 'Attendance', badge: 'Warning' },
+    { id: 'batch-attendance', title: 'Batch Attendance Comparison', description: 'Compare attendance discipline and average presence across batches.', icon: '🏫', category: 'Attendance' },
+    { id: 'staff-attendance', title: 'Staff Attendance & Punch Register', description: 'Faculty check-in/out logs, work hours, and punch records.', icon: '⏱️', category: 'Attendance' },
+
+    // 4. Academic Reports
+    { id: 'exam-results', title: 'Exam Results Master Register', description: 'Unified assessment scores from both online tests and classroom marks.', icon: '📝', category: 'Academic', badge: 'Exams' },
+    { id: 'student-rankings', title: 'Merit & Toppers Rank List', description: 'Top performing students ranked by aggregate test scores.', icon: '🏆', category: 'Academic' },
+    { id: 'batch-performance', title: 'Batch Academic Progress', description: 'Average test performance, pass percentage, and evaluation progress.', icon: '🎯', category: 'Academic' },
+
+    // 5. Course & Batch Reports
+    { id: 'course-index', title: 'Course Performance & Revenue', description: 'Course popularity, total enrollments, and revenue generated.', icon: '💎', category: 'Courses & Batches' },
+    { id: 'batch-roster', title: 'Batch Capacity & Active Roster', description: 'Active student roster, timings, and instructor assignments per batch.', icon: '👥', category: 'Courses & Batches' },
+
+    // 6. Faculty & Timetable Reports
+    { id: 'faculty-workload', title: 'Faculty Workload & Performance', description: 'Lectures conducted, batches assigned, and exams created by faculty.', icon: '🧑‍🏫', category: 'Faculty & Timetable' },
+    { id: 'schedule-log', title: 'Timetable Conduction Log', description: 'Timetable compliance log of scheduled vs conducted classes.', icon: '🗓️', category: 'Faculty & Timetable' },
+
+    // 7. Executive & Branches
+    { id: 'branch-compare', title: 'Multi-Branch Intelligence', description: 'Side-by-side comparison of revenue, strength, and attendance.', icon: '🏢', category: 'Executive & Branches', badge: 'Multi-Branch' },
+    { id: 'executive-snapshot', title: 'Executive 360° KPI Snapshot', description: 'High-level executive dashboard with key KPIs and insights.', icon: '👑', category: 'Executive & Branches', badge: 'Executive' },
+    { id: 'system-logs', title: 'System Audit Trail', description: 'System-wide administrative actions and operational audit events.', icon: '🛡️', category: 'Executive & Branches' }
+  ];
+
+  catalogSearch: string = '';
+  activeCategory: string = 'All';
   activeReport: string | null = null;
+  isLoading: boolean = false;
 
-  // Data for Working Reports
-  receipts: any[] = [];
-  diarySearch: string = '';
-  totalRevenue: number = 0;
-
-  attendanceStats = { totalClasses: 0, present: 0, absent: 0, avg: 0 };
-  attendanceChart: any[] = [];
-  attendanceReportData: any[] = [];
-  topAttendees: any[] = [];
-
-  // Attendance Filters
-  timeframe: 'today' | 'week' | 'month' | 'quarter' | 'year' | 'custom' | 'yesterday' | 'last_week' | 'last_month' | 'academic_year' = 'month';
-  attendanceTarget: 'batch' | 'one-to-one' | 'course' = 'batch';
-  selectedCourseId: any = 'all';
-  selectedBatchId: any = 'all';
-  selectedStudentId: any = null;
+  timeframe: 'today' | 'yesterday' | 'week' | 'last_week' | 'month' | 'last_month' | 'quarter' | 'last_6_months' | 'year' | 'academic_year' | 'all_time' | 'custom' = 'month';
   customStartDate: string = '';
   customEndDate: string = '';
-  reportSearch: string = '';
-
-  // Advanced filters state
-  studentNameFilter: string = '';
-  regNumberFilter: string = '';
-  studentIdFilter: string = '';
-  attendanceStatusFilter: string = 'all';
-  percentFilter: string = 'all';
-  minPercent: number | null = null;
-  maxPercent: number | null = null;
-  genderFilter: string = 'all';
-  activeStatusFilter: string = 'all';
-  specialFilter: string = 'all';
-  subjectFilter: string = 'all';
-  thresholdFilter: number = 75;
-  consecDaysFilter: number = 3;
-  lateLimitFilter: number = 3;
-  leaveLimitFilter: number = 3;
-
-  // Pagination & Sorting state
-  page: number = 0;
-  size: number = 10;
-  totalElements: number = 0;
-  totalPages: number = 1;
-  sortColumn: string = 'student_name';
-  sortDirection: string = 'ASC';
-
-  // Column Visibility
-  visibleColumns: {
-    name: boolean;
-    regNumber: boolean;
-    batch: boolean;
-    sessions: boolean;
-    pa: boolean;
-    percentage: boolean;
-    [key: string]: boolean;
-  } = {
-    name: true,
-    regNumber: true,
-    batch: true,
-    sessions: true,
-    pa: true,
-    percentage: true
-  };
-
-  // Analytics Widgets data
-  perfectAttendance: any[] = [];
-  lowestAttendance: any[] = [];
-  frequentlyAbsent: any[] = [];
-  consecutiveAbsentees: any[] = [];
-  monthlyComparison: any[] = [];
-
-  batches: any[] = [];
-  allStudents: any[] = [];
-  courses: any[] = [];
-  courseOptionsForFilter: { id: string | number; name: string }[] = [{ id: 'all', name: 'All Courses' }];
-
-  updateCourseOptionsForFilter() {
-    this.courseOptionsForFilter = [
-      { id: 'all', name: 'All Courses' },
-      ...(this.courses || []).map((c: any) => ({ id: c.id, name: c.name }))
-    ];
-  }
-
-  profitLossData: any = null;
-  expensesData: any[] = [];
-  batchPerformanceData: any[] = [];
-  courseRevenueData: any[] = [];
-  enrollmentTrendsData: any[] = [];
-  studentMapData: any[] = [];
-  auditLogsData: any[] = [];
-  staffWorklogData: any[] = [];
-  settings: any;
-
-  get totalExpensesAmount(): number {
-    return this.expensesData.reduce((sum, e) => sum + Number(e.amount), 0);
-  }
-
   selectedBranchId: any = 'all';
-  activeBranches: any[] = [];
-  isMultiBranchEnabled: boolean = false;
+  selectedCourseId: any = 'all';
+  selectedBatchId: any = 'all';
+  selectedStatus: string = 'all';
+  selectedGender: string = 'all';
+  selectedPaymentMethod: string = 'all';
+  attendanceThreshold: number = 75;
+  selectedDate: string = new Date().toISOString().split('T')[0];
+  tableSearch: string = '';
 
-  constructor(
-    private dataService: DataService,
-    private route: ActivatedRoute,
-    private toastService: ToastService,
-    private branchContextService: BranchContextService
-  ) { }
+  // Pagination & Sorting
+  currentPage: number = 1;
+  pageSize: number = 15;
+  sortColumn: string = '';
+  sortAscending: boolean = true;
 
+  // Data Store
+  reportItems: any[] = [];
+  reportSummary: any = {};
   growthInsight: string = '+12%';
   growthPeriod: string = 'this month';
 
+  // Global Context / Options
+  batches: any[] = [];
+  courses: any[] = [];
+  allStudents: any[] = [];
+  activeBranches: any[] = [];
+  isMultiBranchEnabled: boolean = false;
+  settings: any = null;
+
+  courseOptions: { id: string | number; name: string }[] = [{ id: 'all', name: 'All Courses' }];
+  batchOptions: { id: string | number; name: string }[] = [{ id: 'all', name: 'All Batches' }];
+
+  constructor(
+    protected dataService: DataService,
+    protected route: ActivatedRoute,
+    protected router: Router,
+    protected toastService: ToastService,
+    protected branchContextService: BranchContextService
+  ) { }
+
   ngOnInit() {
-    // Hide header branch selector while in reports
     this.branchContextService.setHeaderHidden(true);
+    this.branchContextService.isEnabled$.subscribe(e => this.isMultiBranchEnabled = e);
+    this.branchContextService.branches$.subscribe(b => this.activeBranches = b);
 
-    // Subscribe to branch context
-    this.branchContextService.isEnabled$.subscribe(enabled => this.isMultiBranchEnabled = enabled);
-    this.branchContextService.branches$.subscribe(branches => this.activeBranches = branches);
-
-    // 1. Fetch all necessary data first to avoid race conditions
+    // Initial load of master entities
     forkJoin({
       batches: this.dataService.getBatches(),
-      students: this.dataService.getStudents(),
       courses: this.dataService.getCourses(),
+      students: this.dataService.getStudents(),
       settings: this.dataService.getSettings(),
       stats: this.dataService.getStats()
-    }).subscribe(({ batches, students, courses, settings, stats }) => {
-      this.batches = batches;
-      this.allStudents = students;
-      this.courses = courses;
-      this.updateCourseOptionsForFilter();
-      this.settings = settings;
-      
-      if (stats && (stats as any).growthInsight) {
-        const parts = (stats as any).growthInsight.split(' ');
-        this.growthInsight = parts[0];
-        this.growthPeriod = parts.slice(1).join(' ');
-      }
+    }).subscribe({
+      next: ({ batches, courses, students, settings, stats }) => {
+        this.batches = batches || [];
+        this.courses = courses || [];
+        this.allStudents = students || [];
+        this.settings = settings;
 
-      // 2. Handle Query Parameters AFTER data is loaded
-      this.route.queryParams.subscribe(params => {
-        if (params['report']) {
-          // Normalizing report name (supporting hyphen or space)
-          const reportName = params['report'].replace(' ', '-');
-          this.activeReport = reportName;
+        this.courseOptions = [
+          { id: 'all', name: 'All Courses' },
+          ...this.courses.map(c => ({ id: c.id, name: c.name }))
+        ];
 
-          if (reportName === 'attendance-glancer') {
-            if (params['batchId']) {
-              this.selectedBatchId = String(params['batchId']);
-              this.attendanceTarget = params['target'] || 'batch';
-              this.selectedStudentId = 'all';
+        this.updateBatchOptions();
 
-              // Auto-select course for this batch
-              const batch = this.batches.find(b => String(b.id) === this.selectedBatchId);
-              if (batch) {
-                this.selectedCourseId = String(batch.courseId);
-              }
-            } else if (params['courseId']) {
-              this.selectedCourseId = String(params['courseId']);
-              this.selectedBatchId = 'all';
-            }
-          }
-
-      this.loadCurrentReport();
+        if (stats && (stats as any).growthInsight) {
+          const parts = (stats as any).growthInsight.split(' ');
+          this.growthInsight = parts[0] || '+12%';
+          this.growthPeriod = parts.slice(1).join(' ') || 'this month';
         }
-      });
+
+        // Handle deep-link query parameter
+        this.route.queryParams.subscribe(params => {
+          if (params['report']) {
+            const reportId = params['report'].replace(' ', '-');
+            this.openReportById(reportId);
+          }
+        });
+      },
+      error: () => this.toastService.error('Failed to load institute metadata.')
     });
   }
 
   ngOnDestroy() {
-    // Restore header branch selector when leaving reports
     this.branchContextService.setHeaderHidden(false);
+    this.destroyChart();
+  }
+
+  updateBatchOptions() {
+    if (this.selectedCourseId === 'all') {
+      this.batchOptions = [
+        { id: 'all', name: 'All Batches' },
+        ...this.batches.map(b => ({ id: b.id, name: b.batchName || b.name }))
+      ];
+    } else {
+      const filtered = this.batches.filter(b => String(b.courseId) === String(this.selectedCourseId));
+      this.batchOptions = [
+        { id: 'all', name: 'All Batches' },
+        ...filtered.map(b => ({ id: b.id, name: b.batchName || b.name }))
+      ];
+    }
+  }
+
+  onCourseChange() {
+    this.updateBatchOptions();
+    this.selectedBatchId = 'all';
+    this.loadCurrentReport();
   }
 
   onBranchFilterChange() {
     this.loadCurrentReport();
   }
 
-  getReportsByCategory(cat: string) {
-    return this.reports.filter(r => r.category === cat);
+  // Filter Catalog
+  getFilteredCatalog(): ReportItem[] {
+    return this.reports.filter(r => {
+      const matchesCategory = this.activeCategory === 'All' || r.category === this.activeCategory;
+      const matchesSearch = !this.catalogSearch.trim() ||
+        r.title.toLowerCase().includes(this.catalogSearch.toLowerCase()) ||
+        r.description.toLowerCase().includes(this.catalogSearch.toLowerCase()) ||
+        r.category.toLowerCase().includes(this.catalogSearch.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
   }
 
   openReport(report: ReportItem) {
-    this.activeReport = report.id;
-    if (report.id === 'attendance-glancer') {
-      this.loadFiltersFromStorage();
+    this.openReportById(report.id);
+  }
+
+  openReportById(id: string) {
+    const item = this.reports.find(r => r.id === id);
+    if (!item) return;
+    this.activeReport = item.id;
+    this.currentPage = 1;
+    this.tableSearch = '';
+    if (['student-admissions', 'course-index', 'profit-loss', 'fees-realization'].includes(id)) {
+      if (this.timeframe === 'month') {
+        this.timeframe = 'academic_year';
+      }
     }
     this.loadCurrentReport();
   }
 
   closeReport() {
     this.activeReport = null;
+    this.reportItems = [];
+    this.reportSummary = {};
+    this.destroyChart();
   }
 
-  getActiveReportData() {
+  getActiveReportData(): ReportItem | undefined {
     return this.reports.find(r => r.id === this.activeReport);
+  }
+
+  buildFilterPayload(): any {
+    const rangeMap: Record<string, string> = {
+      'today': 'today',
+      'yesterday': 'yesterday',
+      'week': 'this_week',
+      'last_week': 'last_week',
+      'month': 'this_month',
+      'last_month': 'last_month',
+      'quarter': 'this_quarter',
+      'last_6_months': 'last_6_months',
+      'year': 'this_year',
+      'academic_year': 'this_fiscal_year',
+      'all_time': 'all_time',
+      'custom': 'custom'
+    };
+    const mappedRange = rangeMap[this.timeframe] || this.timeframe;
+
+    return {
+      range: mappedRange,
+      from: this.customStartDate,
+      to: this.customEndDate,
+      date_from: this.customStartDate,
+      date_to: this.customEndDate,
+      branch_id: this.selectedBranchId,
+      course_id: this.selectedCourseId,
+      batch_id: this.selectedBatchId,
+      status: this.selectedStatus,
+      gender: this.selectedGender,
+      payment_method: this.selectedPaymentMethod,
+      threshold: this.attendanceThreshold,
+      date: this.selectedDate,
+      search: this.tableSearch
+    };
   }
 
   loadCurrentReport() {
     if (!this.activeReport) return;
+    this.isLoading = true;
+    const filters = this.buildFilterPayload();
 
     switch (this.activeReport) {
-      case 'fees-diary': this.loadFeesDiary(); break;
-      case 'attendance-glancer': this.loadAttendanceReport(); break;
-      case 'profit-loss': this.loadProfitLoss(); break;
-      case 'expenses': this.loadExpenses(); break;
-      case 'batch-performance': this.loadBatchPerformance(); break;
-      case 'course-index': this.loadCourseRevenue(); break;
-      case 'enrollment-trends': this.loadEnrollmentTrends(); break;
-      case 'student-demographics': this.loadStudentMap(); break;
-      case 'system-logs': this.loadAuditLogs(); break;
-      case 'staff-activity': this.loadStaffWorklog(); break;
-    }
-  }
-
-  exportReport() {
-    if (!this.activeReport) return;
-
-    let dataToExport: any[] = [];
-    let reportTitle = this.getActiveReportData()?.title || 'System Report';
-    let fileName = `${this.activeReport}_report_${new Date().toISOString().split('T')[0]}.xlsx`;
-
-    switch (this.activeReport) {
-      case 'fees-diary': dataToExport = this.receipts; break;
-      case 'expenses': dataToExport = this.expensesData; break;
-      case 'batch-performance': dataToExport = this.batchPerformanceData; break;
-      case 'course-index': dataToExport = this.courseRevenueData; break;
-      case 'enrollment-trends': dataToExport = this.enrollmentTrendsData; break;
-      case 'student-demographics': dataToExport = this.studentMapData; break;
-      case 'system-logs': dataToExport = this.auditLogsData; break;
-      case 'staff-activity': dataToExport = this.staffWorklogData; break;
-    }
-
-    if (dataToExport.length === 0) {
-      this.toastService.warning('No data available to export.');
-      return;
-    }
-
-    const ws = ExportHelper.addExcelHeader(dataToExport, this.settings, reportTitle.toUpperCase());
-    const wb: XLSX.WorkBook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Report Data');
-    XLSX.writeFile(wb, fileName);
-    this.toastService.success(`${reportTitle} exported to Excel`);
-  }
-
-  getReportFilters() {
-    let start = '';
-    let end = '';
-    const now = new Date();
-
-    switch (this.timeframe) {
-      case 'today':
-        start = end = now.toISOString().split('T')[0];
-        break;
-      case 'yesterday':
-        const yesterday = new Date();
-        yesterday.setDate(now.getDate() - 1);
-        start = end = yesterday.toISOString().split('T')[0];
-        break;
-      case 'week':
-        const weekStart = new Date(now.setDate(now.getDate() - now.getDay()));
-        const weekEnd = new Date(now.setDate(now.getDate() + 6));
-        start = weekStart.toISOString().split('T')[0];
-        end = weekEnd.toISOString().split('T')[0];
-        break;
-      case 'last_week':
-        const lastWeekStart = new Date();
-        lastWeekStart.setDate(now.getDate() - now.getDay() - 7);
-        const lastWeekEnd = new Date();
-        lastWeekEnd.setDate(now.getDate() - now.getDay() - 1);
-        start = lastWeekStart.toISOString().split('T')[0];
-        end = lastWeekEnd.toISOString().split('T')[0];
-        break;
-      case 'month':
-        start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-        end = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
-        break;
-      case 'last_month':
-        const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-        start = lastMonthDate.toISOString().split('T')[0];
-        end = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().split('T')[0];
-        break;
-      case 'quarter':
-        const quarter = Math.floor(now.getMonth() / 3);
-        start = new Date(now.getFullYear(), quarter * 3, 1).toISOString().split('T')[0];
-        end = new Date(now.getFullYear(), (quarter + 1) * 3, 0).toISOString().split('T')[0];
-        break;
-      case 'year':
-        start = new Date(now.getFullYear(), 0, 1).toISOString().split('T')[0];
-        end = new Date(now.getFullYear(), 11, 31).toISOString().split('T')[0];
-        break;
-      case 'academic_year':
-        const currentYear = now.getFullYear();
-        if (now.getMonth() >= 5) { // June or later
-          start = `${currentYear}-06-01`;
-          end = `${currentYear + 1}-05-31`;
-        } else {
-          start = `${currentYear - 1}-06-01`;
-          end = `${currentYear}-05-31`;
-        }
-        break;
-      case 'custom':
-        start = this.customStartDate;
-        end = this.customEndDate;
-        break;
-    }
-    return { start, end };
-  }
-
-  loadFeesDiary() {
-    const dates = this.getReportFilters();
-    const filters = {
-      ...dates,
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getFeesDiary(filters).subscribe(data => {
-      this.receipts = data;
-      this.totalRevenue = this.receipts.reduce((sum, r) => sum + r.amount, 0);
-    });
-  }
-
-  loadProfitLoss() {
-    const dates = this.getReportFilters();
-    const filters = {
-      ...dates,
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getProfitLoss(filters).subscribe(data => this.profitLossData = data);
-  }
-
-  loadExpenses() {
-    const dates = this.getReportFilters();
-    const filters = {
-      ...dates,
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getExpensesReport(filters).subscribe(data => this.expensesData = data);
-  }
-
-  loadBatchPerformance() {
-    const filters = {
-      course_id: this.selectedCourseId,
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getBatchPerformance(filters).subscribe(data => this.batchPerformanceData = data);
-  }
-
-  loadCourseRevenue() {
-    const dates = this.getReportFilters();
-    const filters = {
-      ...dates,
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getCourseRevenue(filters).subscribe(data => this.courseRevenueData = data);
-  }
-
-  loadEnrollmentTrends() {
-    const filters = {
-      year: new Date().getFullYear(),
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getEnrollmentTrends(filters).subscribe(data => this.enrollmentTrendsData = data);
-  }
-
-  loadStudentMap() {
-    const filters = {
-      course_id: this.selectedCourseId,
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getStudentMap(filters).subscribe(data => this.studentMapData = data);
-  }
-
-  loadAuditLogs() {
-    const filters = {
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getAuditLogs(filters).subscribe(data => this.auditLogsData = data);
-  }
-
-  loadStaffWorklog() {
-    const filters = {
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getStaffWorklog(filters).subscribe(data => this.staffWorklogData = data);
-  }
-
-  filteredReceipts() {
-    const s = this.diarySearch.toLowerCase();
-    return this.receipts.filter(r =>
-      r.receiptNo.toLowerCase().includes(s) ||
-      r.studentName.toLowerCase().includes(s)
-    );
-  }
-
-  loadAttendanceReport() {
-    this.saveFiltersToStorage();
-    const dates = this.getReportFilters();
-
-    const filters: any = {
-      start: dates.start,
-      end: dates.end,
-      course_id: this.selectedCourseId,
-      batch_id: this.selectedBatchId,
-      student_id: this.selectedStudentId,
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId,
-      type: this.attendanceTarget,
-      page: this.page,
-      size: this.size,
-      sortColumn: this.sortColumn,
-      sortDirection: this.sortDirection
-    };
-
-    // Add extra filters if they are set
-    if (this.studentNameFilter) filters.studentName = this.studentNameFilter;
-    if (this.regNumberFilter) filters.regNumber = this.regNumberFilter;
-    if (this.studentIdFilter) filters.studentId = this.studentIdFilter;
-    if (this.attendanceStatusFilter !== 'all') filters.attendanceStatus = this.attendanceStatusFilter;
-    if (this.percentFilter !== 'all') filters.percentFilter = this.percentFilter;
-    if (this.minPercent !== null) filters.minPercent = this.minPercent;
-    if (this.maxPercent !== null) filters.maxPercent = this.maxPercent;
-    if (this.genderFilter !== 'all') filters.gender = this.genderFilter;
-    if (this.activeStatusFilter !== 'all') filters.activeStatus = this.activeStatusFilter;
-    if (this.specialFilter !== 'all') filters.specialFilter = this.specialFilter;
-    if (this.subjectFilter !== 'all') filters.subject = this.subjectFilter;
-    if (this.thresholdFilter !== null) filters.threshold = this.thresholdFilter;
-    if (this.consecDaysFilter !== null) filters.consecDays = this.consecDaysFilter;
-    if (this.lateLimitFilter !== null) filters.lateLimit = this.lateLimitFilter;
-    if (this.leaveLimitFilter !== null) filters.leaveLimit = this.leaveLimitFilter;
-
-    // Load statistics/chart/ranking data
-    this.loadAttendanceAnalytics();
-
-    this.dataService.getAttendanceReport(filters).subscribe(data => {
-      this.attendanceReportData = data.content || [];
-      this.totalElements = data.totalElements || 0;
-      this.totalPages = data.totalPages || 1;
-      this.processAttendanceStats(this.attendanceReportData);
-    });
-  }
-
-  loadAttendanceAnalytics() {
-    const dates = this.getReportFilters();
-    const filters: any = {
-      start: dates.start,
-      end: dates.end,
-      course_id: this.selectedCourseId,
-      batch_id: this.selectedBatchId,
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId
-    };
-    this.dataService.getAttendanceAnalytics(filters).subscribe(data => {
-      this.perfectAttendance = data.perfectAttendance || [];
-      this.lowestAttendance = data.lowestAttendance || [];
-      this.frequentlyAbsent = data.frequentlyAbsent || [];
-      this.consecutiveAbsentees = data.consecutiveAbsentees || [];
-      this.monthlyComparison = data.monthlyComparison || [];
-      
-      // Update charts and headers
-      if (this.monthlyComparison && this.monthlyComparison.length > 0) {
-        this.attendanceChart = this.monthlyComparison.map(m => ({
-          label: m.month,
-          value: m.percentage
-        }));
-      }
-    });
-  }
-
-  processAttendanceStats(data: any[]) {
-    if (!data.length) {
-      this.attendanceStats = { totalClasses: 0, present: 0, absent: 0, avg: 0 };
-      this.topAttendees = [];
-      return;
-    }
-
-    const total = data.reduce((sum, item) => sum + item.total_sessions, 0);
-    const present = data.reduce((sum, item) => sum + item.present_count, 0);
-    const absent = data.reduce((sum, item) => sum + item.absent_count, 0);
-
-    this.attendanceStats = {
-      totalClasses: total,
-      present: present,
-      absent: absent,
-      avg: total > 0 ? Math.round((present / total) * 100) : 0
-    };
-
-    // Sort for Top Attendees
-    this.topAttendees = [...data]
-      .sort((a, b) => b.percentage - a.percentage)
-      .slice(0, 5);
-  }
-
-  filteredAttendance() {
-    // Client-side quick filter/search fallback on the already paginated content
-    const s = this.reportSearch.toLowerCase();
-    return this.attendanceReportData.filter(item =>
-      item.student_name.toLowerCase().includes(s) ||
-      (item.batch_name && item.batch_name.toLowerCase().includes(s)) ||
-      (item.course_name && item.course_name.toLowerCase().includes(s))
-    );
-  }
-
-  get allSubjects(): string[] {
-    const list: string[] = [];
-    this.courses.forEach(c => {
-      if (c.subjects) {
-        let subs: string[] = [];
-        if (typeof c.subjects === 'string') {
-          subs = c.subjects.split(',').map((s: string) => s.trim());
-        } else if (Array.isArray(c.subjects)) {
-          subs = c.subjects;
-        }
-        subs.forEach(s => {
-          if (s && !list.includes(s)) list.push(s);
+      // 1. Student Reports
+      case 'student-master':
+        this.dataService.getStudentMasterReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartStudentMaster(); },
+          error: () => this.handleReportError()
         });
-      }
-    });
-    return list;
+        break;
+      case 'student-admissions':
+        this.dataService.getStudentAdmissionsReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartAdmissions(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'student-defaulters':
+        this.dataService.getFeeDefaultersReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartDefaulters(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'student-demographics':
+        this.dataService.getStudentMap(filters).subscribe({
+          next: (data) => { this.reportItems = data || []; this.isLoading = false; this.renderChartDemographics(); },
+          error: () => this.handleReportError()
+        });
+        break;
+
+      // 2. Financial Reports
+      case 'fees-collection':
+        this.dataService.getFeeCollectionRegister(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartFeeCollection(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'fees-realization':
+        this.dataService.getCourseRealizationReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartRealization(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'profit-loss':
+        this.dataService.getProfitLoss(filters).subscribe({
+          next: (res) => {
+            this.reportSummary = res || {};
+            this.reportItems = res?.monthlyTrends || [];
+            this.isLoading = false;
+            this.renderChartProfitLoss();
+          },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'expenses':
+        this.dataService.getExpensesReport(filters).subscribe({
+          next: (data) => {
+            this.reportItems = data || [];
+            const total = this.reportItems.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+            this.reportSummary = { totalExpenses: total, count: this.reportItems.length };
+            this.isLoading = false;
+            this.renderChartExpenses();
+          },
+          error: () => this.handleReportError()
+        });
+        break;
+
+      // 3. Attendance Reports
+      case 'attendance-summary':
+        this.dataService.getAttendanceReport(filters).subscribe({
+          next: (res) => {
+            const list = res?.content || res?.items || (Array.isArray(res) ? res : []);
+            this.reportItems = list;
+            this.reportSummary = res?.stats || {};
+            this.isLoading = false;
+            this.renderChartAttendanceSummary();
+          },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'daily-attendance':
+        this.dataService.getDailyAttendanceReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartDailyAttendance(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'low-attendance':
+        this.dataService.getLowAttendanceAlertReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartLowAttendance(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'batch-attendance':
+        this.dataService.getBatchAttendanceComparison(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartBatchAttendance(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'staff-attendance':
+        this.dataService.getStaffAttendanceReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.isLoading = false; },
+          error: () => this.handleReportError()
+        });
+        break;
+
+      // 4. Academic Reports
+      case 'exam-results':
+        this.dataService.getExamResultsMasterReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartExamResults(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'student-rankings':
+        this.dataService.getStudentRankingsReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartRankings(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'batch-performance':
+        this.dataService.getBatchPerformance(filters).subscribe({
+          next: (data) => { this.reportItems = data || []; this.isLoading = false; },
+          error: () => this.handleReportError()
+        });
+        break;
+
+      // 5. Course & Batch Reports
+      case 'course-index':
+        this.dataService.getCourseRevenue(filters).subscribe({
+          next: (data) => { this.reportItems = data || []; this.isLoading = false; this.renderChartCourseRevenue(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'batch-roster':
+        this.dataService.getBatchCapacityRoster(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.isLoading = false; },
+          error: () => this.handleReportError()
+        });
+        break;
+
+      // 6. Faculty & Timetable Reports
+      case 'faculty-workload':
+        this.dataService.getFacultyWorkloadReport(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.isLoading = false; },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'schedule-log':
+        this.dataService.getScheduleTimetableLog(filters).subscribe({
+          next: (res) => { this.handleReportResponse(res); this.isLoading = false; },
+          error: () => this.handleReportError()
+        });
+        break;
+
+      // 7. Executive & Branches
+      case 'branch-compare':
+        this.dataService.getBranchComparisonReport().subscribe({
+          next: (res) => { this.handleReportResponse(res); this.renderChartBranchCompare(); },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'executive-snapshot':
+        this.dataService.getExecutiveSnapshot(filters).subscribe({
+          next: (res) => {
+            this.reportSummary = res?.kpis || {};
+            this.reportItems = (res?.insights || []).map((text: string, i: number) => ({ id: i + 1, insight: text }));
+            this.isLoading = false;
+          },
+          error: () => this.handleReportError()
+        });
+        break;
+      case 'system-logs':
+        this.dataService.getAuditLogs(filters).subscribe({
+          next: (data) => { this.reportItems = data || []; this.isLoading = false; },
+          error: () => this.handleReportError()
+        });
+        break;
+
+      default:
+        this.isLoading = false;
+    }
   }
 
-  applyQuickFilter(filterType: string) {
-    this.page = 0;
-    // Reset other filters
-    this.percentFilter = 'all';
-    this.specialFilter = 'all';
-    this.attendanceStatusFilter = 'all';
-
-    switch (filterType) {
-      case 'today':
-        this.timeframe = 'today';
-        break;
-      case 'week':
-        this.timeframe = 'week';
-        break;
-      case 'month':
-        this.timeframe = 'month';
-        break;
-      case 'below_75':
-        this.percentFilter = 'below_75';
-        break;
-      case 'below_60':
-        this.percentFilter = 'below_60';
-        break;
-      case 'perfect':
-        this.percentFilter = 'perfect';
-        break;
-      case 'frequently_absent':
-        this.specialFilter = 'consecutive_absent';
-        break;
+  private handleReportResponse(res: any) {
+    let rawItems: any[] = [];
+    if (res && res.items) {
+      rawItems = res.items || [];
+      this.reportSummary = res.summary || {};
+    } else if (Array.isArray(res)) {
+      rawItems = res;
+      this.reportSummary = {};
+    } else {
+      rawItems = [];
+      this.reportSummary = res || {};
     }
-    this.loadAttendanceReport();
+    this.reportItems = rawItems.map(item => this.normalizeReportItem(item));
+    this.isLoading = false;
+  }
+
+  private normalizeReportItem(item: any): any {
+    if (!item || typeof item !== 'object') return item;
+    const name = item.studentName || item.name || '';
+    const roll = item.rollNo || item.regNumber || (item.studentId ? 'REG-' + item.studentId : (item.id ? 'REG-' + item.id : ''));
+    const phone = item.phone || item.mobile || item.parentMobile || '';
+    const parentPhone = item.parentPhone || item.parentMobile || phone;
+    const date = item.admissionDate || item.joiningDate || '';
+
+    return {
+      ...item,
+      studentName: name,
+      name: name,
+      rollNo: roll,
+      regNumber: item.regNumber || roll,
+      studentId: item.studentId || item.id || roll,
+      phone: phone,
+      mobile: item.mobile || phone,
+      parentPhone: parentPhone,
+      parentMobile: item.parentMobile || parentPhone,
+      admissionDate: date,
+      joiningDate: item.joiningDate || date,
+      courseName: item.courseName || '-',
+      batchName: item.batchName || '-',
+      status: item.status || 'Active',
+      outstandingBalance: item.outstandingBalance ?? item.balanceAmount ?? item.overdueAmount ?? 0,
+      balanceAmount: item.balanceAmount ?? item.outstandingBalance ?? item.overdueAmount ?? 0,
+      overdueDays: item.overdueDays ?? item.daysOverdue ?? 0,
+      daysOverdue: item.daysOverdue ?? item.overdueDays ?? 0,
+      amount: item.amount ?? item.amountPaid ?? 0,
+      amountPaid: item.amountPaid ?? item.amount ?? 0,
+      receiptNumber: item.receiptNumber || item.receiptNo || (item.receiptId ? '#' + item.receiptId : ''),
+      receiptNo: item.receiptNo || item.receiptNumber || '',
+      enrolledStudents: item.enrolledStudents ?? item.studentCount ?? 0,
+      studentCount: item.studentCount ?? item.enrolledStudents ?? 0,
+      realizationRate: item.realizationRate ?? item.realizationPercentage ?? 0,
+      realizationPercentage: item.realizationPercentage ?? item.realizationRate ?? 0,
+      score: item.score ?? item.marksObtained ?? 0,
+      marksObtained: item.marksObtained ?? item.score ?? 0,
+      passed: item.passed !== undefined ? item.passed : (item.resultStatus ? String(item.resultStatus).toUpperCase() === 'PASS' : undefined),
+      totalExams: item.totalExams ?? item.examsAppeared ?? 0,
+      examsAppeared: item.examsAppeared ?? item.totalExams ?? 0,
+      percentage: item.percentage ?? item.attendancePercentage ?? 0,
+      attendancePercentage: item.attendancePercentage ?? item.percentage ?? 0,
+      attendedSessions: item.attendedSessions ?? item.presentCount ?? 0,
+      presentCount: item.presentCount ?? item.attendedSessions ?? 0
+    };
+  }
+
+  private handleReportError() {
+    this.isLoading = false;
+    this.toastService.error('Failed to load report data.');
   }
 
   resetFilters() {
     this.timeframe = 'month';
-    this.attendanceTarget = 'batch';
-    this.selectedCourseId = 'all';
-    this.selectedBatchId = 'all';
-    this.selectedStudentId = null;
     this.customStartDate = '';
     this.customEndDate = '';
-    this.reportSearch = '';
-    this.studentNameFilter = '';
-    this.regNumberFilter = '';
-    this.studentIdFilter = '';
-    this.attendanceStatusFilter = 'all';
-    this.percentFilter = 'all';
-    this.minPercent = null;
-    this.maxPercent = null;
-    this.genderFilter = 'all';
-    this.activeStatusFilter = 'all';
-    this.specialFilter = 'all';
-    this.subjectFilter = 'all';
-    this.thresholdFilter = 75;
-    this.consecDaysFilter = 3;
-    this.lateLimitFilter = 3;
-    this.leaveLimitFilter = 3;
-    this.page = 0;
-    this.sortColumn = 'student_name';
-    this.sortDirection = 'ASC';
-    this.loadAttendanceReport();
+    this.selectedBranchId = 'all';
+    this.selectedCourseId = 'all';
+    this.selectedBatchId = 'all';
+    this.selectedStatus = 'all';
+    this.selectedGender = 'all';
+    this.selectedPaymentMethod = 'all';
+    this.attendanceThreshold = 75;
+    this.selectedDate = new Date().toISOString().split('T')[0];
+    this.tableSearch = '';
+    this.currentPage = 1;
+    this.loadCurrentReport();
   }
 
-  // Pagination
-  nextPage() {
-    if (this.page < this.totalPages - 1) {
-      this.page++;
-      this.loadAttendanceReport();
+  // Table Data Processing (Search, Sort, Pagination)
+  getProcessedTableItems(): any[] {
+    let list = [...this.reportItems];
+
+    if (this.tableSearch.trim()) {
+      const q = this.tableSearch.toLowerCase().trim();
+      list = list.filter(item => {
+        return Object.values(item).some(val =>
+          val !== null && val !== undefined && String(val).toLowerCase().includes(q)
+        );
+      });
+    }
+
+    if (this.sortColumn) {
+      list.sort((a, b) => {
+        const valA = a[this.sortColumn];
+        const valB = b[this.sortColumn];
+        if (valA === valB) return 0;
+        if (valA === null || valA === undefined) return 1;
+        if (valB === null || valB === undefined) return -1;
+        const cmp = valA > valB ? 1 : -1;
+        return this.sortAscending ? cmp : -cmp;
+      });
+    }
+
+    return list;
+  }
+
+  getPaginatedItems(): any[] {
+    const list = this.getProcessedTableItems();
+    const startIndex = (this.currentPage - 1) * this.pageSize;
+    return list.slice(startIndex, startIndex + this.pageSize);
+  }
+
+  getTotalPages(): number {
+    const total = this.getProcessedTableItems().length;
+    return Math.max(1, Math.ceil(total / this.pageSize));
+  }
+
+  setSort(column: string) {
+    if (this.sortColumn === column) {
+      this.sortAscending = !this.sortAscending;
+    } else {
+      this.sortColumn = column;
+      this.sortAscending = true;
     }
   }
 
   prevPage() {
-    if (this.page > 0) {
-      this.page--;
-      this.loadAttendanceReport();
+    if (this.currentPage > 1) {
+      this.currentPage--;
     }
   }
 
-  goToPage(p: number) {
-    this.page = p;
-    this.loadAttendanceReport();
-  }
-
-  // Sorting
-  sortBy(col: string) {
-    if (this.sortColumn === col) {
-      this.sortDirection = this.sortDirection === 'ASC' ? 'DESC' : 'ASC';
-    } else {
-      this.sortColumn = col;
-      this.sortDirection = 'ASC';
+  nextPage() {
+    if (this.currentPage < this.getTotalPages()) {
+      this.currentPage++;
     }
-    this.page = 0;
-    this.loadAttendanceReport();
   }
 
-  // Column visibility
-  toggleColumn(col: string) {
-    this.visibleColumns[col] = !this.visibleColumns[col];
+  goToPage(page: number) {
+    if (page >= 1 && page <= this.getTotalPages()) {
+      this.currentPage = page;
+    }
   }
 
-  // Persistence
-  saveFiltersToStorage() {
-    const filterState = {
-      timeframe: this.timeframe,
-      attendanceTarget: this.attendanceTarget,
-      selectedCourseId: this.selectedCourseId,
-      selectedBatchId: this.selectedBatchId,
-      selectedStudentId: this.selectedStudentId,
-      customStartDate: this.customStartDate,
-      customEndDate: this.customEndDate,
-      reportSearch: this.reportSearch,
-      studentNameFilter: this.studentNameFilter,
-      regNumberFilter: this.regNumberFilter,
-      studentIdFilter: this.studentIdFilter,
-      attendanceStatusFilter: this.attendanceStatusFilter,
-      percentFilter: this.percentFilter,
-      minPercent: this.minPercent,
-      maxPercent: this.maxPercent,
-      genderFilter: this.genderFilter,
-      activeStatusFilter: this.activeStatusFilter,
-      specialFilter: this.specialFilter,
-      subjectFilter: this.subjectFilter,
-      thresholdFilter: this.thresholdFilter,
-      consecDaysFilter: this.consecDaysFilter,
-      lateLimitFilter: this.lateLimitFilter,
-      leaveLimitFilter: this.leaveLimitFilter,
-      page: this.page,
-      size: this.size,
-      sortColumn: this.sortColumn,
-      sortDirection: this.sortDirection
-    };
-    localStorage.setItem('attendance_report_filters', JSON.stringify(filterState));
+  getStartIndex(): number {
+    const total = this.getProcessedTableItems().length;
+    if (total === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
   }
 
-  loadFiltersFromStorage() {
-    const saved = localStorage.getItem('attendance_report_filters');
-    if (saved) {
-      try {
-        const state = JSON.parse(saved);
-        this.timeframe = state.timeframe ?? this.timeframe;
-        this.attendanceTarget = state.attendanceTarget ?? this.attendanceTarget;
-        this.selectedCourseId = state.selectedCourseId ?? this.selectedCourseId;
-        this.selectedBatchId = state.selectedBatchId ?? this.selectedBatchId;
-        this.selectedStudentId = state.selectedStudentId ?? this.selectedStudentId;
-        this.customStartDate = state.customStartDate ?? this.customStartDate;
-        this.customEndDate = state.customEndDate ?? this.customEndDate;
-        this.reportSearch = state.reportSearch ?? this.reportSearch;
-        this.studentNameFilter = state.studentNameFilter ?? this.studentNameFilter;
-        this.regNumberFilter = state.regNumberFilter ?? this.regNumberFilter;
-        this.studentIdFilter = state.studentIdFilter ?? this.studentIdFilter;
-        this.attendanceStatusFilter = state.attendanceStatusFilter ?? this.attendanceStatusFilter;
-        this.percentFilter = state.percentFilter ?? this.percentFilter;
-        this.minPercent = state.minPercent ?? this.minPercent;
-        this.maxPercent = state.maxPercent ?? this.maxPercent;
-        this.genderFilter = state.genderFilter ?? this.genderFilter;
-        this.activeStatusFilter = state.activeStatusFilter ?? this.activeStatusFilter;
-        this.specialFilter = state.specialFilter ?? this.specialFilter;
-        this.subjectFilter = state.subjectFilter ?? this.subjectFilter;
-        this.thresholdFilter = state.thresholdFilter ?? this.thresholdFilter;
-        this.consecDaysFilter = state.consecDaysFilter ?? this.consecDaysFilter;
-        this.lateLimitFilter = state.lateLimitFilter ?? this.lateLimitFilter;
-        this.leaveLimitFilter = state.leaveLimitFilter ?? this.leaveLimitFilter;
-        this.page = state.page ?? this.page;
-        this.size = state.size ?? this.size;
-        this.sortColumn = state.sortColumn ?? this.sortColumn;
-        this.sortDirection = state.sortDirection ?? this.sortDirection;
-      } catch (e) {
-        console.error('Error loading filters', e);
+  getEndIndex(): number {
+    const total = this.getProcessedTableItems().length;
+    return Math.min(this.currentPage * this.pageSize, total);
+  }
+
+  getPageNumbers(): number[] {
+    const total = this.getTotalPages();
+    const current = this.currentPage;
+    const pages: number[] = [];
+    const maxButtons = 5;
+
+    let start = Math.max(1, current - Math.floor(maxButtons / 2));
+    let end = Math.min(total, start + maxButtons - 1);
+    if (end - start + 1 < maxButtons) {
+      start = Math.max(1, end - maxButtons + 1);
+    }
+
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+    return pages;
+  }
+
+  hasChart(): boolean {
+    return [
+      'student-master', 'student-admissions', 'student-defaulters', 'student-demographics',
+      'fees-collection', 'fees-realization', 'profit-loss', 'expenses',
+      'attendance-summary', 'daily-attendance', 'low-attendance', 'batch-attendance',
+      'exam-results', 'student-rankings', 'course-index', 'branch-compare'
+    ].includes(this.activeReport || '');
+  }
+
+  formatCurrency(val: any): string {
+    if (val === null || val === undefined || isNaN(Number(val))) return '₹0';
+    return '₹' + Number(val).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  }
+
+  formatPercent(val: any): string {
+    if (val === null || val === undefined || isNaN(Number(val))) return '0%';
+    return Number(val).toFixed(1) + '%';
+  }
+
+  getObjectKeys(obj: any): string[] {
+    if (!obj || typeof obj !== 'object') return [];
+    return Object.keys(obj);
+  }
+
+  getPeakMonth(): string {
+    const trend = this.reportSummary?.monthlyTrend;
+    if (!trend || typeof trend !== 'object') return '-';
+    let peakMonth = '';
+    let maxCount = -1;
+    for (const [m, count] of Object.entries(trend)) {
+      const num = Number(count) || 0;
+      if (num > maxCount) {
+        maxCount = num;
+        peakMonth = m;
       }
     }
+    return maxCount > 0 ? `${peakMonth} (${maxCount})` : '-';
   }
 
-  async getExportData(): Promise<any[]> {
-    const dates = this.getReportFilters();
-    const filters: any = {
-      start: dates.start,
-      end: dates.end,
-      course_id: this.selectedCourseId,
-      batch_id: this.selectedBatchId,
-      student_id: this.selectedStudentId,
-      branch_id: this.selectedBranchId === 'all' ? null : this.selectedBranchId,
-      type: this.attendanceTarget,
-      page: 0,
-      size: -1,
-      sortColumn: this.sortColumn,
-      sortDirection: this.sortDirection
+  getTopAdmissionsCourse(): string {
+    if (!this.reportItems || this.reportItems.length === 0) return '-';
+    const counts: Record<string, number> = {};
+    for (const item of this.reportItems) {
+      const c = item.courseName;
+      if (c && c !== '-') {
+        counts[c] = (counts[c] || 0) + 1;
+      }
+    }
+    let topCourse = '-';
+    let max = 0;
+    for (const [c, cnt] of Object.entries(counts)) {
+      if (cnt > max) {
+        max = cnt;
+        topCourse = c;
+      }
+    }
+    return topCourse;
+  }
+
+  getActiveRatio(): string {
+    if (!this.reportItems || this.reportItems.length === 0) return '100%';
+    const active = this.reportItems.filter(i => (i.status || '').toLowerCase() === 'active' || (i.status || '').toLowerCase() === 'enrolled').length;
+    const pct = (active * 100) / this.reportItems.length;
+    return `${Math.round(pct)}%`;
+  }
+
+  getFilteredSummaryKeys(): string[] {
+    if (!this.reportSummary || typeof this.reportSummary !== 'object') return [];
+    return Object.keys(this.reportSummary).filter(k => {
+      const val = this.reportSummary[k];
+      return val !== null && val !== undefined && typeof val !== 'object';
+    });
+  }
+
+  formatMetricTitle(key: string): string {
+    if (!key) return '';
+    let cleaned = key.replace(/[_-]/g, ' ');
+    cleaned = cleaned.replace(/([a-z])([A-Z])/g, '$1 $2');
+    return cleaned.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+
+  formatMetricValue(val: any): string {
+    if (val === null || val === undefined) return '-';
+    if (typeof val === 'number') {
+      return val.toLocaleString('en-IN');
+    }
+    return String(val);
+  }
+
+  private getChartScaleConfig(zeroBased = true): any {
+    const isDark = document.documentElement.classList.contains('dark');
+    const textColor = isDark ? '#94a3b8' : '#64748b';
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(0, 0, 0, 0.05)';
+
+    return {
+      x: {
+        grid: { color: gridColor },
+        ticks: { color: textColor, font: { weight: '600' } }
+      },
+      y: {
+        beginAtZero: zeroBased,
+        grid: { color: gridColor },
+        ticks: { color: textColor, precision: 0 }
+      }
     };
+  }
 
-    if (this.studentNameFilter) filters.studentName = this.studentNameFilter;
-    if (this.regNumberFilter) filters.regNumber = this.regNumberFilter;
-    if (this.studentIdFilter) filters.studentId = this.studentIdFilter;
-    if (this.attendanceStatusFilter !== 'all') filters.attendanceStatus = this.attendanceStatusFilter;
-    if (this.percentFilter !== 'all') filters.percentFilter = this.percentFilter;
-    if (this.minPercent !== null) filters.minPercent = this.minPercent;
-    if (this.maxPercent !== null) filters.maxPercent = this.maxPercent;
-    if (this.genderFilter !== 'all') filters.gender = this.genderFilter;
-    if (this.activeStatusFilter !== 'all') filters.activeStatus = this.activeStatusFilter;
-    if (this.specialFilter !== 'all') filters.specialFilter = this.specialFilter;
-    if (this.subjectFilter !== 'all') filters.subject = this.subjectFilter;
-    if (this.thresholdFilter !== null) filters.threshold = this.thresholdFilter;
-    if (this.consecDaysFilter !== null) filters.consecDays = this.consecDaysFilter;
-    if (this.lateLimitFilter !== null) filters.lateLimit = this.lateLimitFilter;
-    if (this.leaveLimitFilter !== null) filters.leaveLimit = this.leaveLimitFilter;
+  // =========================================================================
+  // 📊 CHART.JS RENDERING ENGINE
+  // =========================================================================
 
-    const res = await this.dataService.getAttendanceReport(filters).toPromise();
-    return res.content || [];
+  private destroyChart() {
+    if (this.chartInstance) {
+      this.chartInstance.destroy();
+      this.chartInstance = null;
+    }
+  }
+
+  private initCanvas(): CanvasRenderingContext2D | null {
+    this.destroyChart();
+    if (!this.reportCanvas?.nativeElement) return null;
+    return this.reportCanvas.nativeElement.getContext('2d');
+  }
+
+  private renderChartStudentMaster() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || !this.reportSummary) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Active', 'Completed', 'Inactive'],
+          datasets: [{
+            data: [
+              this.reportSummary.activeStudents || 0,
+              this.reportSummary.completedStudents || 0,
+              this.reportSummary.inactiveStudents || 0
+            ],
+            backgroundColor: ['#10b981', '#3b82f6', '#f43f5e'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartAdmissions() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx) return;
+
+      const monthlyTrend = this.reportSummary?.monthlyTrend || {};
+      const labels = Object.keys(monthlyTrend);
+      const values = Object.values(monthlyTrend);
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+      gradient.addColorStop(0, 'rgba(59, 130, 246, 0.35)');
+      gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels.length ? labels : ['Current Period'],
+          datasets: [{
+            label: 'Admissions',
+            data: values.length ? values : [0],
+            borderColor: '#3b82f6',
+            backgroundColor: gradient,
+            fill: true,
+            tension: 0.35,
+            borderWidth: 3,
+            pointRadius: 5,
+            pointHoverRadius: 8,
+            pointBackgroundColor: '#3b82f6',
+            pointBorderColor: isDark ? '#0f172a' : '#ffffff',
+            pointBorderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: isDark ? '#1e293b' : '#0f172a',
+              titleColor: '#ffffff',
+              bodyColor: '#e2e8f0',
+              padding: 10,
+              cornerRadius: 10
+            }
+          },
+          scales: this.getChartScaleConfig(true)
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartDefaulters() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      const top5 = this.reportItems.slice(0, 5);
+      this.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: top5.map(i => i.studentName),
+          datasets: [{
+            label: 'Outstanding Due (₹)',
+            data: top5.map(i => i.balanceAmount),
+            backgroundColor: '#f43f5e',
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartFeeCollection() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || !this.reportSummary) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Other'],
+          datasets: [{
+            data: [
+              this.reportSummary.cashAmount || 0,
+              this.reportSummary.upiAmount || 0,
+              this.reportSummary.cardAmount || 0,
+              this.reportSummary.bankAmount || 0,
+              this.reportSummary.otherAmount || 0
+            ],
+            backgroundColor: ['#10b981', '#6366f1', '#f59e0b', '#06b6d4', '#94a3b8'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartRealization() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: this.reportItems.map(i => i.courseName),
+          datasets: [
+            { label: 'Collected (₹)', data: this.reportItems.map(i => i.totalCollected), backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'Outstanding (₹)', data: this.reportItems.map(i => i.totalOutstanding), backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartProfitLoss() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: this.reportItems.map(i => i.month),
+          datasets: [
+            { label: 'Revenue (₹)', data: this.reportItems.map(i => i.revenue), backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'Expenses (₹)', data: this.reportItems.map(i => i.expenses), backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartExpenses() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      const catMap: { [cat: string]: number } = {};
+      this.reportItems.forEach(e => {
+        const c = e.category || 'General';
+        catMap[c] = (catMap[c] || 0) + (Number(e.amount) || 0);
+      });
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(catMap),
+          datasets: [{
+            data: Object.values(catMap),
+            backgroundColor: ['#f43f5e', '#f59e0b', '#3b82f6', '#8b5cf6', '#10b981', '#64748b'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartAttendanceSummary() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      let high = 0;
+      let med = 0;
+      let low = 0;
+      this.reportItems.forEach(i => {
+        const p = Number(i.percentage) || 0;
+        if (p >= 85) high++;
+        else if (p >= 75) med++;
+        else low++;
+      });
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['High (>85%)', 'Average (75-84%)', 'Low (<75%)'],
+          datasets: [{
+            data: [high, med, low],
+            backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartDailyAttendance() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || !this.reportSummary) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: ['Present', 'Absent'],
+          datasets: [{
+            data: [this.reportSummary.presentCount || 0, this.reportSummary.absentCount || 0],
+            backgroundColor: ['#10b981', '#f43f5e'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartLowAttendance() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || !this.reportSummary) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Critical (<50%)', 'At Risk (50-74%)'],
+          datasets: [{
+            data: [this.reportSummary.criticalCount || 0, this.reportSummary.warningCount || 0],
+            backgroundColor: ['#ef4444', '#f59e0b'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartBatchAttendance() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: this.reportItems.map(i => i.batchName),
+          datasets: [{
+            label: 'Attendance Rate (%)',
+            data: this.reportItems.map(i => i.presentPercentage),
+            backgroundColor: '#3b82f6',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, max: 100 } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartExamResults() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || !this.reportSummary) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: ['Passed', 'Failed'],
+          datasets: [{
+            data: [this.reportSummary.passedCount || 0, this.reportSummary.failedCount || 0],
+            backgroundColor: ['#10b981', '#f43f5e'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartRankings() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      const top5 = this.reportItems.slice(0, 5);
+      this.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: top5.map(i => i.studentName),
+          datasets: [{
+            label: 'Score Percentage (%)',
+            data: top5.map(i => i.averagePercentage),
+            backgroundColor: '#8b5cf6',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, max: 100 } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartCourseRevenue() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: this.reportItems.map(i => i.name),
+          datasets: [{
+            label: 'Revenue (₹)',
+            data: this.reportItems.map(i => i.total_revenue || 0),
+            backgroundColor: '#06b6d4',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartBranchCompare() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: this.reportItems.map(i => i.branchName),
+          datasets: [
+            { label: 'Students', data: this.reportItems.map(i => i.totalStudents), backgroundColor: '#3b82f6', borderRadius: 6 },
+            { label: 'Revenue (₹)', data: this.reportItems.map(i => i.totalCollections), backgroundColor: '#10b981', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }, 100);
+  }
+
+  private renderChartDemographics() {
+    setTimeout(() => {
+      const ctx = this.initCanvas();
+      if (!ctx || this.reportItems.length === 0) return;
+
+      this.chartInstance = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: this.reportItems.map(i => i.region),
+          datasets: [{
+            data: this.reportItems.map(i => i.student_count),
+            backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#64748b'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }, 100);
+  }
+
+  // =========================================================================
+  // 📤 EXPORTS & PRINT ENGINE
+  // =========================================================================
+
+  exportToExcel() {
+    if (!this.reportItems.length) {
+      this.toastService.warning('No records available to export.');
+      return;
+    }
+    const reportTitle = this.getActiveReportData()?.title || 'LearnNexa Intelligence Report';
+    const ws = ExportHelper.addExcelHeader(this.reportItems, this.settings, reportTitle);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Report Data');
+    XLSX.writeFile(wb, `${this.activeReport}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    this.toastService.success('Excel report downloaded successfully.');
   }
 
   async exportToPDF() {
-    const doc = new jsPDF('landscape') as any;
-    const reportTitle = `Attendance Report - ${this.timeframe.toUpperCase()}`;
+    if (!this.reportItems.length) {
+      this.toastService.warning('No records available to export.');
+      return;
+    }
+    const doc = new jsPDF('landscape');
+    const title = this.getActiveReportData()?.title || 'LearnNexa Intelligence Report';
+    const startY = await ExportHelper.addPDFHeader(doc, this.settings, title);
 
-    const data = await this.getExportData();
-    const tableData = data.map(item => [
-      item.student_name,
-      item.reg_number,
-      item.batch_name || 'N/A',
-      item.total_sessions,
-      item.present_count,
-      item.absent_count,
-      item.late_count,
-      item.leave_count,
-      `${item.percentage}%`
-    ]);
-
-    const startY = await ExportHelper.addPDFHeader(doc, this.settings, reportTitle.toUpperCase());
+    const keys = Object.keys(this.reportItems[0] || {}).slice(0, 8);
+    const headers = [keys.map(k => k.replace(/_/g, ' ').toUpperCase())];
+    const rows = this.reportItems.map(item => keys.map(k => String(item[k] ?? '-')));
 
     (doc as any).autoTable({
+      head: headers,
+      body: rows,
       startY: startY,
-      head: [['Student Name', 'Reg #', 'Batch', 'Sessions', 'Present', 'Absent', 'Late', 'Leave', '%']],
-      body: tableData,
       theme: 'grid',
-      headStyles: { fillColor: [79, 70, 229] },
-      styles: { fontSize: 8 }
+      styles: { fontSize: 8, font: 'helvetica' },
+      headStyles: { fillColor: [59, 130, 246], textColor: 255 }
     });
 
-    doc.save(`Attendance_Report_${this.timeframe}_${new Date().getTime()}.pdf`);
-    this.toastService.success('Attendance report exported to PDF');
+    doc.save(`${this.activeReport}_${new Date().toISOString().split('T')[0]}.pdf`);
+    this.toastService.success('PDF report downloaded successfully.');
   }
 
-  async exportToExcel() {
-    const reportTitle = `Attendance Report - ${this.timeframe.toUpperCase()}`;
-    const data = await this.getExportData();
-    const tableData = data.map(item => ({
-      'Student Name': item.student_name,
-      'Registration #': item.reg_number,
-      'Batch': item.batch_name || 'N/A',
-      'Total Sessions': item.total_sessions,
-      'Present': item.present_count,
-      'Absent': item.absent_count,
-      'Late': item.late_count,
-      'Leave': item.leave_count,
-      'Attendance %': `${item.percentage}%`
-    }));
-
-    const ws = ExportHelper.addExcelHeader(tableData, this.settings, reportTitle.toUpperCase());
-    const wb: XLSX.WorkBook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
-
-    XLSX.writeFile(wb, `Attendance_Report_${this.timeframe}_${new Date().getTime()}.xlsx`);
-    this.toastService.success('Attendance report exported to Excel');
-  }
-
-  async exportToCSV() {
-    const data = await this.getExportData();
-    if (data.length === 0) {
-      this.toastService.warning('No data available to export.');
+  exportToCSV() {
+    if (!this.reportItems.length) {
+      this.toastService.warning('No records available to export.');
       return;
     }
-    const headers = ['Student Name', 'Registration #', 'Batch', 'Total Sessions', 'Present', 'Absent', 'Late', 'Leave', 'Attendance %'];
-    const rows = data.map(item => [
-      `"${item.student_name.replace(/"/g, '""')}"`,
-      `"${item.reg_number}"`,
-      `"${item.batch_name || 'N/A'}"`,
-      item.total_sessions,
-      item.present_count,
-      item.absent_count,
-      item.late_count,
-      item.leave_count,
-      `${item.percentage}%`
-    ]);
+    const keys = Object.keys(this.reportItems[0]);
+    const csvRows = [
+      keys.join(','),
+      ...this.reportItems.map(row =>
+        keys.map(k => `"${String(row[k] ?? '').replace(/"/g, '""')}"`).join(',')
+      )
+    ];
 
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\ufeff' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `Attendance_Report_${this.timeframe}_${new Date().getTime()}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
+    link.href = URL.createObjectURL(blob);
+    link.download = `${this.activeReport}_${new Date().toISOString().split('T')[0]}.csv`;
     link.click();
-    document.body.removeChild(link);
-    this.toastService.success('Attendance report exported to CSV');
+    this.toastService.success('CSV report downloaded successfully.');
   }
 
-  async printReport() {
-    const data = await this.getExportData();
-    if (data.length === 0) {
-      this.toastService.warning('No data available to print.');
-      return;
-    }
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-
-    let tableRows = '';
-    data.forEach(item => {
-      tableRows += `
-        <tr>
-          <td>${item.student_name}</td>
-          <td>${item.reg_number}</td>
-          <td>${item.batch_name || 'N/A'}</td>
-          <td style="text-align: center;">${item.total_sessions}</td>
-          <td style="text-align: center;">${item.present_count}</td>
-          <td style="text-align: center;">${item.absent_count}</td>
-          <td style="text-align: center;">${item.late_count}</td>
-          <td style="text-align: center;">${item.leave_count}</td>
-          <td style="text-align: right;">${item.percentage}%</td>
-        </tr>
-      `;
-    });
-
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>Attendance Report - ${this.timeframe.toUpperCase()}</title>
-          <style>
-            body { font-family: 'Inter', sans-serif; padding: 20px; color: #334155; }
-            h2 { color: #1e293b; margin-bottom: 5px; }
-            p { font-size: 12px; color: #64748b; margin-top: 0; margin-bottom: 20px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-            th, td { border: 1px solid #e2e8f0; padding: 10px; font-size: 12px; text-align: left; }
-            th { background-color: #f8fafc; font-weight: bold; color: #475569; }
-            tr:nth-child(even) { background-color: #f8fafc; }
-          </style>
-        </head>
-        <body onload="window.print(); window.close();">
-          <h2>Attendance Report</h2>
-          <p>Generated on ${new Date().toLocaleDateString('en-GB').replace(/\//g, '-')} | Timeframe: ${this.timeframe.toUpperCase()}</p>
-          <table>
-            <thead>
-              <tr>
-                <th>Student Name</th>
-                <th>Registration #</th>
-                <th>Batch</th>
-                <th style="text-align: center;">Sessions</th>
-                <th style="text-align: center;">Present</th>
-                <th style="text-align: center;">Absent</th>
-                <th style="text-align: center;">Late</th>
-                <th style="text-align: center;">Leave</th>
-                <th style="text-align: right;">Attendance %</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${tableRows}
-            </tbody>
-          </table>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
-  }
-
-  trackByIndex(index: number, item: any): number {
-    return index;
+  printReport() {
+    window.print();
   }
 }

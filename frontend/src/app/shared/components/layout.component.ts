@@ -27,8 +27,9 @@ import { PlanService } from '../../services/plan.service';
            class="md:hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 transition-opacity">
       </div>
 
-      <!-- Sidebar -->
+      <!-- Sidebar (Hidden for Super Admin) -->
       <app-sidebar 
+        *ngIf="!isSuperAdmin"
         [isOpen]="sidebarOpen"
         (closeSidebar)="sidebarOpen = false"
         class="block w-64 shrink-0 fixed md:relative z-50 md:z-auto h-full transition-transform duration-300 md:translate-x-0"
@@ -45,7 +46,7 @@ import { PlanService } from '../../services/plan.service';
           <a href="#" class="underline hover:no-underline">Contact system admin to renew →</a>
         </div>
         <app-header [title]="pageTitle" (toggleSidebar)="sidebarOpen = !sidebarOpen"></app-header>
-        <main class="flex-1 overflow-y-auto p-4 md:p-8">
+        <main class="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-8">
           <router-outlet (activate)="onActivate($event)"></router-outlet>
         </main>
       </div>
@@ -56,6 +57,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   protected pageTitle: string = 'Dashboard';
   sidebarOpen: boolean = false;
   protected isReadOnly: boolean = false;
+  isSuperAdmin: boolean = false;
 
   private userSub?: Subscription;
   private routerSub?: Subscription;
@@ -71,11 +73,13 @@ export class LayoutComponent implements OnInit, OnDestroy {
       .pipe(filter(event => event instanceof NavigationEnd))
       .subscribe(() => {
         this.updatePageTitle();
+        this.checkSuperAdmin();
       });
     this.updatePageTitle();
 
     this.userSub = this.authService.currentUser.subscribe(user => {
       this.isReadOnly = user?.is_read_only || false;
+      this.checkSuperAdmin();
       const role = (user?.role_name || user?.role || '').trim().toLowerCase();
       const rawUrl = window.location.hash.replace(/^#/, '') || '/';
       const url = rawUrl.split('?')[0].split('#')[0] || '/';
@@ -97,6 +101,13 @@ export class LayoutComponent implements OnInit, OnDestroy {
         this.router.navigate(['/staff/my-attendance']);
       }
     });
+  }
+
+  private checkSuperAdmin() {
+    const user = this.authService.currentUserValue;
+    const role = (user?.role_name || user?.role || '').trim().toLowerCase();
+    const rawUrl = this.router.url || window.location.hash.replace(/^#/, '') || '';
+    this.isSuperAdmin = role === 'super admin' || role === 'super_admin' || rawUrl.includes('super-admin') || rawUrl.includes('super admin');
   }
 
   ngOnDestroy() {

@@ -2,11 +2,14 @@ package com.institute.service;
 
 import com.institute.model.*;
 import com.institute.repository.*;
+import com.institute.repository.ExamSubmissionAnswerRepository;
+import com.institute.repository.ExternalSubmissionAnswerRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -15,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import jakarta.annotation.PostConstruct;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Exams Service
@@ -2113,6 +2117,7 @@ public class ExamsService {
             map.put("question_count", entry.getQuestionCount());
             map.put("question_marks", entry.getQuestionMarks());
             map.put("batches", entry.getBatches());
+            map.put("has_signature_column", Boolean.TRUE.equals(entry.getHasSignatureColumn()));
             map.put("created_at", entry.getCreatedAt());
 
             if (entry.getCourseId() != null) {
@@ -2139,6 +2144,7 @@ public class ExamsService {
             map.put("question_count", entry.getQuestionCount());
             map.put("question_marks", entry.getQuestionMarks());
             map.put("batches", entry.getBatches());
+            map.put("has_signature_column", Boolean.TRUE.equals(entry.getHasSignatureColumn()));
             map.put("created_at", entry.getCreatedAt());
 
             if (entry.getCourseId() != null) {
@@ -2195,6 +2201,12 @@ public class ExamsService {
         entry.setQuestionCount(data.containsKey("question_count") ? Integer.valueOf(data.get("question_count").toString()) : 0);
         entry.setQuestionMarks(String.valueOf(data.get("question_marks")));
         entry.setBatches(String.valueOf(data.get("batches")));
+        if (data.containsKey("has_signature_column")) {
+            Object val = data.get("has_signature_column");
+            entry.setHasSignatureColumn(Boolean.parseBoolean(String.valueOf(val)) || "1".equals(String.valueOf(val)) || "true".equalsIgnoreCase(String.valueOf(val)));
+        } else {
+            entry.setHasSignatureColumn(false);
+        }
         entry.setUpdatedAt(LocalDateTime.now());
 
         ExamEntry saved = examEntryRepo.save(savedEntityWithBranch(entry));
@@ -2233,5 +2245,424 @@ public class ExamsService {
     public void deleteExamEntry(Long id) {
         examEntryStudentResultRepo.deleteByExamEntryId(id);
         examEntryRepo.deleteById(id);
+    }
+
+    @Transactional
+    public Map<String, Object> convertExamToEntry(Long examId, String examType, Map<String, Object> details) {
+        if ("external".equalsIgnoreCase(examType)) {
+            return convertExternalExamToEntry(examId, details);
+        } else {
+            return convertInternalExamToEntry(examId, details);
+        }
+    }
+
+    private Map<String, Object> convertInternalExamToEntry(Long examId, Map<String, Object> details) {
+        Exam exam = examRepo.findById(examId)
+            .orElseThrow(() -> new IllegalArgumentException("Internal exam not found with ID: " + examId));
+
+        String role = details != null ? details.getOrDefault("role", "").toString().toLowerCase() : "";
+        String type = details != null ? details.getOrDefault("type", "").toString().toLowerCase() : "";
+        if (details != null && details.containsKey("id") && ("staff".equals(type) || "staff".equals(role))) {
+            Long currentUserId = Long.valueOf(details.get("id").toString());
+            if (exam.getCreatedBy() != null && !exam.getCreatedBy().equals(currentUserId)) {
+                throw new IllegalArgumentException("Permission denied to convert this exam");
+            }
+        }
+
+        List<ExamQuestion> questions = examQuestionRepo.findByExamId(examId);
+        questions.sort((a, b) -> {
+            int ordA = a.getOrderIndex() != null ? a.getOrderIndex() : (a.getId() != null ? a.getId().intValue() : 0);
+            int ordB = b.getOrderIndex() != null ? b.getOrderIndex() : (b.getId() != null ? b.getId().intValue() : 0);
+            return Integer.compare(ordA, ordB);
+        });
+
+        List<ExamQuestion> scoredQuestions = new ArrayList<>();
+        List<Integer> questionMaxMarks = new ArrayList<>();
+        for (ExamQuestion q : questions) {
+            if (isSectionQuestion(q.getIsSectionTitle(), q.getQuestionType())) {
+                continue;
+            }
+            scoredQuestions.add(q);
+            questionMaxMarks.add(q.getMarks() != null && q.getMarks() > 0 ? q.getMarks() : 1);
+        }
+
+        if (scoredQuestions.isEmpty()) {
+            int tm = exam.getTotalMarks() != null && exam.getTotalMarks() > 0 ? exam.getTotalMarks() : 100;
+            questionMaxMarks.add(tm);
+        }
+
+        List<ExamSubmission> allSubs = examSubmissionRepo.findByExamId(examId);
+        Map<Long, ExamSubmission> latestSubsByStudent = new LinkedHashMap<>();
+        for (ExamSubmission sub : allSubs) {
+            if (sub.getStudentId() == null) continue;
+            ExamSubmission existing = latestSubsByStudent.get(sub.getStudentId());
+            if (existing == null) {
+                latestSubsByStudent.put(sub.getStudentId(), sub);
+            } else {
+                int existingAttempt = existing.getAttemptNumber() != null ? existing.getAttemptNumber() : 0;
+                int currentAttempt = sub.getAttemptNumber() != null ? sub.getAttemptNumber() : 0;
+                if (currentAttempt > existingAttempt || (currentAttempt == existingAttempt && sub.getId() > existing.getId())) {
+                    latestSubsByStudent.put(sub.getStudentId(), sub);
+                }
+            }
+        }
+
+        Long courseId = exam.getCourseId();
+        if (courseId == null) {
+            List<Course> courses = courseRepo.findAll();
+            if (!courses.isEmpty()) courseId = courses.get(0).getId();
+        }
+
+        String subject = determineSubject(exam.getTitle(), courseId);
+
+        Set<String> batchIdSet = new HashSet<>();
+        List<Map<String, Object>> studentResultsToSave = new ArrayList<>();
+
+        for (Map.Entry<Long, ExamSubmission> entry : latestSubsByStudent.entrySet()) {
+            Long studentId = entry.getKey();
+            ExamSubmission sub = entry.getValue();
+
+            Student student = studentRepo.findById(studentId).orElse(null);
+            if (student != null && student.getBatchId() != null) {
+                batchIdSet.add(String.valueOf(student.getBatchId()));
+            }
+
+            List<Object> qScores = new ArrayList<>();
+            BigDecimal totalObtained = BigDecimal.ZERO;
+
+            if (!scoredQuestions.isEmpty()) {
+                List<ExamSubmissionAnswer> answers = examSubmissionAnswerRepo.findBySubmissionId(sub.getId());
+                Map<Long, ExamSubmissionAnswer> answerMap = new HashMap<>();
+                for (ExamSubmissionAnswer ans : answers) {
+                    answerMap.put(ans.getQuestionId(), ans);
+                }
+
+                for (ExamQuestion q : scoredQuestions) {
+                    ExamSubmissionAnswer a = answerMap.get(q.getId());
+                    BigDecimal score = BigDecimal.ZERO;
+                    if (a != null) {
+                        if (a.getMarksObtained() != null) {
+                            score = a.getMarksObtained();
+                        } else if (Integer.valueOf(1).equals(a.getIsCorrect())) {
+                            score = BigDecimal.valueOf(q.getMarks() != null ? q.getMarks() : 1);
+                        }
+                    }
+                    if (score.scale() <= 0 || score.remainder(BigDecimal.ONE).compareTo(BigDecimal.ZERO) == 0) {
+                        qScores.add(score.intValue());
+                    } else {
+                        qScores.add(score.stripTrailingZeros().doubleValue());
+                    }
+                    totalObtained = totalObtained.add(score);
+                }
+            } else {
+                BigDecimal score = sub.getTotalScore() != null ? sub.getTotalScore() : BigDecimal.ZERO;
+                qScores.add(score);
+                totalObtained = score;
+            }
+
+            if (sub.getTotalScore() != null && sub.getTotalScore().compareTo(BigDecimal.ZERO) > 0) {
+                totalObtained = sub.getTotalScore();
+            }
+
+            int passPct = exam.getPassPercentage() != null ? exam.getPassPercentage() : 40;
+            int totalMax = exam.getTotalMarks() != null && exam.getTotalMarks() > 0 ? exam.getTotalMarks() : 100;
+            double pct = (totalObtained.doubleValue() / totalMax) * 100.0;
+            String remarks = pct >= passPct ? "PASS" : "FAIL";
+
+            Map<String, Object> rMap = new HashMap<>();
+            rMap.put("student_id", studentId);
+            try {
+                rMap.put("marks_obtained", objectMapper.writeValueAsString(qScores));
+            } catch (Exception e) {
+                rMap.put("marks_obtained", "[]");
+            }
+            rMap.put("total_marks_obtained", totalObtained);
+            rMap.put("remarks", remarks);
+            studentResultsToSave.add(rMap);
+        }
+
+        ExamEntry examEntry = null;
+        if (courseId != null) {
+            List<ExamEntry> existingList = examEntryRepo.findByCourseId(courseId);
+            for (ExamEntry ee : existingList) {
+                if (ee.getTitle() != null && ee.getTitle().trim().equalsIgnoreCase(exam.getTitle().trim())) {
+                    examEntry = ee;
+                    break;
+                }
+            }
+        }
+
+        if (examEntry == null) {
+            examEntry = new ExamEntry();
+            examEntry.setCreatedAt(LocalDateTime.now());
+        }
+
+        examEntry.setTitle(exam.getTitle());
+        examEntry.setCourseId(courseId);
+        examEntry.setTotalMarks(exam.getTotalMarks() != null && exam.getTotalMarks() > 0 ? exam.getTotalMarks() : 100);
+        examEntry.setQuestionCount(questionMaxMarks.size());
+        try {
+            examEntry.setQuestionMarks(objectMapper.writeValueAsString(questionMaxMarks));
+            examEntry.setBatches(objectMapper.writeValueAsString(new ArrayList<>(batchIdSet)));
+        } catch (Exception ignored) {}
+        examEntry.setExamDate(exam.getExamDate() != null ? exam.getExamDate().atStartOfDay() : LocalDateTime.now());
+        examEntry.setSubject(subject);
+        examEntry.setUpdatedAt(LocalDateTime.now());
+        examEntry.setBranchId(exam.getBranchId());
+        examEntry.setTenantId(exam.getTenantId() != null ? exam.getTenantId() : "default");
+
+        ExamEntry saved = examEntryRepo.save(examEntry);
+
+        examEntryStudentResultRepo.deleteByExamEntryId(saved.getId());
+
+        for (Map<String, Object> r : studentResultsToSave) {
+            ExamEntryStudentResult res = new ExamEntryStudentResult();
+            res.setExamEntryId(saved.getId());
+            res.setStudentId((Long) r.get("student_id"));
+            res.setMarksObtained((String) r.get("marks_obtained"));
+            res.setTotalMarksObtained((BigDecimal) r.get("total_marks_obtained"));
+            res.setRemarks((String) r.get("remarks"));
+            res.setBranchId(saved.getBranchId());
+            res.setTenantId(saved.getTenantId());
+            examEntryStudentResultRepo.save(res);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("entry_id", saved.getId());
+        result.put("title", saved.getTitle());
+        result.put("course_id", saved.getCourseId());
+        result.put("student_count", studentResultsToSave.size());
+        return result;
+    }
+
+    private Map<String, Object> convertExternalExamToEntry(Long examId, Map<String, Object> details) {
+        ExternalExam exam = externalExamRepo.findById(examId)
+            .orElseThrow(() -> new IllegalArgumentException("External exam not found with ID: " + examId));
+
+        List<ExternalQuestion> questions = externalQuestionRepo.findByExamId(examId);
+        questions.sort((a, b) -> {
+            int ordA = a.getOrderIndex() != null ? a.getOrderIndex() : (a.getId() != null ? a.getId().intValue() : 0);
+            int ordB = b.getOrderIndex() != null ? b.getOrderIndex() : (b.getId() != null ? b.getId().intValue() : 0);
+            return Integer.compare(ordA, ordB);
+        });
+
+        List<ExternalQuestion> scoredQuestions = new ArrayList<>();
+        List<Integer> questionMaxMarks = new ArrayList<>();
+        for (ExternalQuestion q : questions) {
+            if (isSectionQuestion(q.getIsSectionTitle(), q.getQuestionType())) {
+                continue;
+            }
+            scoredQuestions.add(q);
+            questionMaxMarks.add(q.getMarks() != null && q.getMarks() > 0 ? q.getMarks() : 1);
+        }
+
+        if (scoredQuestions.isEmpty()) {
+            int tm = exam.getTotalMarks() != null && exam.getTotalMarks() > 0 ? exam.getTotalMarks() : 100;
+            questionMaxMarks.add(tm);
+        }
+
+        List<ExternalExamSubmission> allSubs = externalSubmissionRepo.findByExamId(examId);
+        Map<Long, ExternalExamSubmission> latestSubsByParticipant = new LinkedHashMap<>();
+        for (ExternalExamSubmission sub : allSubs) {
+            if (sub.getParticipantId() == null) continue;
+            ExternalExamSubmission existing = latestSubsByParticipant.get(sub.getParticipantId());
+            if (existing == null) {
+                latestSubsByParticipant.put(sub.getParticipantId(), sub);
+            } else {
+                int existingAttempt = existing.getAttemptNumber() != null ? existing.getAttemptNumber() : 0;
+                int currentAttempt = sub.getAttemptNumber() != null ? sub.getAttemptNumber() : 0;
+                if (currentAttempt > existingAttempt || (currentAttempt == existingAttempt && sub.getId() > existing.getId())) {
+                    latestSubsByParticipant.put(sub.getParticipantId(), sub);
+                }
+            }
+        }
+
+        Long courseId = exam.getCourseId();
+        if (courseId == null) {
+            List<Course> courses = courseRepo.findAll();
+            if (!courses.isEmpty()) courseId = courses.get(0).getId();
+        }
+
+        String subject = determineSubject(exam.getTitle(), courseId);
+
+        List<Map<String, Object>> studentResultsToSave = new ArrayList<>();
+
+        for (Map.Entry<Long, ExternalExamSubmission> entry : latestSubsByParticipant.entrySet()) {
+            Long participantId = entry.getKey();
+            ExternalExamSubmission sub = entry.getValue();
+
+            ExternalParticipant participant = externalParticipantRepo.findById(participantId).orElse(null);
+            if (participant == null) continue;
+
+            Student student = null;
+            if (participant.getEmail() != null && !participant.getEmail().isBlank()) {
+                student = studentRepo.findAll().stream()
+                    .filter(s -> participant.getEmail().equalsIgnoreCase(s.getEmail()))
+                    .findFirst().orElse(null);
+            }
+            if (student == null && participant.getMobile() != null && !participant.getMobile().isBlank()) {
+                student = studentRepo.findAll().stream()
+                    .filter(s -> participant.getMobile().equals(s.getMobile()))
+                    .findFirst().orElse(null);
+            }
+            if (student == null) {
+                String regNumber = "EXT-" + String.format("%04d", participant.getId() != null ? participant.getId() : (System.currentTimeMillis() % 10000));
+                student = Student.builder()
+                    .name(participant.getName())
+                    .email(participant.getEmail())
+                    .mobile(participant.getMobile() != null && !participant.getMobile().isBlank() ? participant.getMobile() : "0000000000")
+                    .courseId(courseId)
+                    .regNumber(regNumber)
+                    .status("active")
+                    .joiningDate(LocalDate.now())
+                    .createdAt(LocalDateTime.now())
+                    .branchId(exam.getBranchId())
+                    .tenantId(exam.getTenantId() != null ? exam.getTenantId() : "default")
+                    .build();
+                student = studentRepo.save(student);
+            }
+
+            List<Object> qScores = new ArrayList<>();
+            BigDecimal totalObtained = BigDecimal.ZERO;
+
+            if (!scoredQuestions.isEmpty()) {
+                List<ExternalSubmissionAnswer> answers = externalSubmissionAnswerRepo.findBySubmissionId(sub.getId());
+                Map<Long, ExternalSubmissionAnswer> answerMap = new HashMap<>();
+                for (ExternalSubmissionAnswer ans : answers) {
+                    answerMap.put(ans.getQuestionId(), ans);
+                }
+
+                for (ExternalQuestion q : scoredQuestions) {
+                    ExternalSubmissionAnswer a = answerMap.get(q.getId());
+                    BigDecimal score = BigDecimal.ZERO;
+                    if (a != null) {
+                        if (a.getMarksObtained() != null) {
+                            score = a.getMarksObtained();
+                        } else if (Integer.valueOf(1).equals(a.getIsCorrect())) {
+                            score = BigDecimal.valueOf(q.getMarks() != null ? q.getMarks() : 1);
+                        }
+                    }
+                    if (score.scale() <= 0 || score.remainder(BigDecimal.ONE).compareTo(BigDecimal.ZERO) == 0) {
+                        qScores.add(score.intValue());
+                    } else {
+                        qScores.add(score.stripTrailingZeros().doubleValue());
+                    }
+                    totalObtained = totalObtained.add(score);
+                }
+            } else {
+                BigDecimal score = sub.getScore() != null ? sub.getScore() : BigDecimal.ZERO;
+                qScores.add(score);
+                totalObtained = score;
+            }
+
+            if (sub.getScore() != null && sub.getScore().compareTo(BigDecimal.ZERO) > 0) {
+                totalObtained = sub.getScore();
+            }
+
+            int passPct = exam.getPassPercentage() != null ? exam.getPassPercentage() : 40;
+            int totalMax = exam.getTotalMarks() != null && exam.getTotalMarks() > 0 ? exam.getTotalMarks() : 100;
+            double pct = (totalObtained.doubleValue() / totalMax) * 100.0;
+            String remarks = pct >= passPct ? "PASS" : "FAIL";
+
+            Map<String, Object> rMap = new HashMap<>();
+            rMap.put("student_id", student.getId());
+            try {
+                rMap.put("marks_obtained", objectMapper.writeValueAsString(qScores));
+            } catch (Exception e) {
+                rMap.put("marks_obtained", "[]");
+            }
+            rMap.put("total_marks_obtained", totalObtained);
+            rMap.put("remarks", remarks);
+            studentResultsToSave.add(rMap);
+        }
+
+        ExamEntry examEntry = null;
+        if (courseId != null) {
+            List<ExamEntry> existingList = examEntryRepo.findByCourseId(courseId);
+            for (ExamEntry ee : existingList) {
+                if (ee.getTitle() != null && ee.getTitle().trim().equalsIgnoreCase(exam.getTitle().trim())) {
+                    examEntry = ee;
+                    break;
+                }
+            }
+        }
+
+        if (examEntry == null) {
+            examEntry = new ExamEntry();
+            examEntry.setCreatedAt(LocalDateTime.now());
+        }
+
+        examEntry.setTitle(exam.getTitle());
+        examEntry.setCourseId(courseId);
+        examEntry.setTotalMarks(exam.getTotalMarks() != null && exam.getTotalMarks() > 0 ? exam.getTotalMarks() : 100);
+        examEntry.setQuestionCount(questionMaxMarks.size());
+        try {
+            examEntry.setQuestionMarks(objectMapper.writeValueAsString(questionMaxMarks));
+            examEntry.setBatches("[]");
+        } catch (Exception ignored) {}
+        examEntry.setExamDate(exam.getExamDate() != null ? exam.getExamDate().atStartOfDay() : LocalDateTime.now());
+        examEntry.setSubject(subject);
+        examEntry.setUpdatedAt(LocalDateTime.now());
+        examEntry.setBranchId(exam.getBranchId());
+        examEntry.setTenantId(exam.getTenantId() != null ? exam.getTenantId() : "default");
+
+        ExamEntry saved = examEntryRepo.save(examEntry);
+
+        examEntryStudentResultRepo.deleteByExamEntryId(saved.getId());
+
+        for (Map<String, Object> r : studentResultsToSave) {
+            ExamEntryStudentResult res = new ExamEntryStudentResult();
+            res.setExamEntryId(saved.getId());
+            res.setStudentId((Long) r.get("student_id"));
+            res.setMarksObtained((String) r.get("marks_obtained"));
+            res.setTotalMarksObtained((BigDecimal) r.get("total_marks_obtained"));
+            res.setRemarks((String) r.get("remarks"));
+            res.setBranchId(saved.getBranchId());
+            res.setTenantId(saved.getTenantId());
+            examEntryStudentResultRepo.save(res);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("entry_id", saved.getId());
+        result.put("title", saved.getTitle());
+        result.put("course_id", saved.getCourseId());
+        result.put("student_count", studentResultsToSave.size());
+        return result;
+    }
+
+    private boolean isSectionQuestion(Boolean isSectionTitle, String questionType) {
+        if (Boolean.TRUE.equals(isSectionTitle)) return true;
+        if (questionType == null) return false;
+        String qt = questionType.trim().toLowerCase();
+        return "section_header".equals(qt) || "section_break".equals(qt) || "section".equals(qt);
+    }
+
+    private String determineSubject(String examTitle, Long courseId) {
+        if (courseId != null) {
+            Optional<Course> courseOpt = courseRepo.findById(courseId);
+            if (courseOpt.isPresent()) {
+                String subJson = courseOpt.get().getSubjects();
+                if (subJson != null && !subJson.isBlank()) {
+                    try {
+                        JsonNode node = objectMapper.readTree(subJson);
+                        if (node.isArray()) {
+                            for (JsonNode sn : node) {
+                                String name = sn.has("name") ? sn.get("name").asText() : sn.asText();
+                                if (name != null && !name.isBlank()) {
+                                    if (examTitle != null && examTitle.toLowerCase().contains(name.toLowerCase())) {
+                                        return name;
+                                    }
+                                }
+                            }
+                            if (node.size() > 0) {
+                                JsonNode first = node.get(0);
+                                return first.has("name") ? first.get("name").asText() : first.asText();
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+        }
+        return null;
     }
 }

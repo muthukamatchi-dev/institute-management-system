@@ -8,10 +8,12 @@ import { CustomFieldsRendererComponent } from '../../shared/ui/custom-fields-ren
 import { ExpensesComponent } from './expenses.component';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 
+import { BadgeComponent } from '../../shared/ui/badge.component';
+
 @Component({
   selector: 'app-expenses-mobile',
   standalone: true,
-  imports: [CommonModule, FormsModule, ModalComponent, CustomFieldsRendererComponent, DatePickerComponent],
+  imports: [CommonModule, FormsModule, ModalComponent, CustomFieldsRendererComponent, DatePickerComponent, BadgeComponent],
   templateUrl: './expenses-mobile.component.html'
 })
 export class ExpensesMobileComponent extends ExpensesComponent {

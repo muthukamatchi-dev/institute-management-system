@@ -11,10 +11,9 @@ import java.time.LocalDateTime;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 @EntityListeners(BranchEntityListener.class)
 @Filters({
-    @Filter(name = "branchFilter", condition = "(branch_id = :branchId OR branch_id IS NULL)"),
+    @Filter(name = "examEntryBranchFilter", condition = "(branch_id = :branchId OR branch_id IS NULL)"),
     @Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 })
 public class ExamEntry {
@@ -55,7 +54,9 @@ public class ExamEntry {
     @Column(name = "branch_id")
     private Long branchId;
 
-    @Builder.Default
+    @Column(name = "has_signature_column")
+    private Boolean hasSignatureColumn = false;
+
     @Column(name = "tenant_id", length = 100)
     private String tenantId = "default";
 }

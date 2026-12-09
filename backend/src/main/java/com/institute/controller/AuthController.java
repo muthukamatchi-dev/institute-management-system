@@ -2,18 +2,25 @@ package com.institute.controller;
 
 import com.institute.dto.ApiResponse;
 import com.institute.model.Tenant;
+import com.institute.repository.TenantRepository;
 import com.institute.service.AuthService;
 import com.institute.service.TenantService;
 import com.institute.tenant.TenantContext;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.File;
+import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Auth Controller — Subdomain-Based Multi-Tenant Authentication
@@ -28,10 +35,192 @@ public class AuthController {
 
     private final AuthService authService;
     private final TenantService tenantService;
+    private final TenantRepository tenantRepository;
+    private final com.institute.service.DatabaseProvisioningService databaseProvisioningService;
+    private final com.institute.service.InstituteService instituteService;
 
-    public AuthController(AuthService authService, TenantService tenantService) {
+    @Value("${app.test.enabled:true}")
+    private boolean testEnabled;
+
+    @Value("${app.test.user-id:1}")
+    private Long defaultTestUserId;
+
+    @Value("${app.test.database:institute_db}")
+    private String defaultTestDatabase;
+
+    public AuthController(AuthService authService, TenantService tenantService,
+                          TenantRepository tenantRepository,
+                          com.institute.service.DatabaseProvisioningService databaseProvisioningService,
+                          com.institute.service.InstituteService instituteService) {
         this.authService = authService;
         this.tenantService = tenantService;
+        this.tenantRepository = tenantRepository;
+        this.databaseProvisioningService = databaseProvisioningService;
+        this.instituteService = instituteService;
+    }
+
+    @PostConstruct
+    public void initEnvConfig() {
+        loadEnvFile(new File(System.getProperty("user.dir"), ".env"));
+        loadEnvFile(new File(System.getProperty("user.dir"), "../.env"));
+        File parentDir = new File(System.getProperty("user.dir")).getParentFile();
+        if (parentDir != null) {
+            loadEnvFile(new File(parentDir, ".env"));
+        }
+    }
+
+    private void loadEnvFile(File envFile) {
+        if (!envFile.exists() || !envFile.isFile()) {
+            return;
+        }
+        try {
+            List<String> lines = Files.readAllLines(envFile.toPath());
+            for (String line : lines) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("#") || line.startsWith("//")) {
+                    continue;
+                }
+                // Match: database = 'any database'; or database = "any database"
+                if (line.toLowerCase().startsWith("database")) {
+                    String[] parts = line.split("=", 2);
+                    if (parts.length == 2) {
+                        String dbVal = parts[1].replace(";", "").replace("'", "").replace("\"", "").trim();
+                        if (!dbVal.isEmpty()) {
+                            this.defaultTestDatabase = dbVal;
+                            log.info("[.env] Detected database override: {}", dbVal);
+                        }
+                    }
+                }
+                // Match: IS_TEST(user_id); or IS_TEST = user_id; or IS_TEST(1)
+                if (line.toUpperCase().contains("IS_TEST")) {
+                    String clean = line.replace(";", "").trim();
+                    Matcher m = Pattern.compile("IS_TEST\\s*\\(?\\s*=?\\s*['\"]?(\\d+)['\"]?\\s*\\)?").matcher(clean);
+                    if (m.find()) {
+                        try {
+                            this.defaultTestUserId = Long.parseLong(m.group(1));
+                            this.testEnabled = true;
+                            log.info("[.env] Detected IS_TEST with user_id: {}", this.defaultTestUserId);
+                        } catch (NumberFormatException ignored) {}
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Could not read .env file: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * GET /api/auth/test-config
+     * Returns server-detected test configuration (.env and application.properties).
+     * Strictly disabled when requested from client subdomains (e.g. udhayam.localhost).
+     */
+    @GetMapping("/test-config")
+    public ResponseEntity<Map<String, Object>> getTestConfig(jakarta.servlet.http.HttpServletRequest request) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        String host = request.getHeader("Host");
+        String subdomain = request.getHeader("X-Tenant-Subdomain");
+        boolean isClientSubdomain = (subdomain != null && !subdomain.trim().isEmpty() && !"www".equalsIgnoreCase(subdomain))
+                || (host != null && host.contains(".localhost") && !host.startsWith("localhost"));
+
+        config.put("testEnabled", testEnabled && !isClientSubdomain);
+        config.put("userId", defaultTestUserId);
+        config.put("database", defaultTestDatabase);
+        return ResponseEntity.ok(config);
+    }
+
+    /**
+     * POST /api/auth/test-login
+     * Dev / Test Auto-login endpoint:
+     * Connects to specified database and authenticates directly as user_id.
+     * Strictly allowed ONLY on bare localhost (http://localhost:4200/#/login).
+     */
+    @PostMapping("/test-login")
+    public ResponseEntity<ApiResponse> testLogin(jakarta.servlet.http.HttpServletRequest request,
+                                                 @RequestBody(required = false) Map<String, Object> body) {
+        if (!testEnabled) {
+            return ResponseEntity.status(403).body(ApiResponse.error("Test auto-login is disabled in production"));
+        }
+
+        // Only allow test-login on bare localhost (http://localhost:4200/#/login), NOT on client domains (e.g. udhayam.localhost)
+        String host = request.getHeader("Host");
+        String subdomain = request.getHeader("X-Tenant-Subdomain");
+        if (subdomain != null && !subdomain.trim().isEmpty() && !"www".equalsIgnoreCase(subdomain)) {
+            log.warn("Test auto-login rejected: request contains client subdomain: {}", subdomain);
+            return ResponseEntity.status(400).body(ApiResponse.error("Test auto-login is only allowed on bare localhost (http://localhost:4200/#/login), not on client domains."));
+        }
+        if (host != null && host.contains(".localhost") && !host.startsWith("localhost")) {
+            log.warn("Test auto-login rejected: request host is client subdomain: {}", host);
+            return ResponseEntity.status(400).body(ApiResponse.error("Test auto-login is only allowed on bare localhost (http://localhost:4200/#/login), not on client domains."));
+        }
+
+        String targetDb = null;
+        Long targetUserId = defaultTestUserId;
+        String userType = "user";
+
+        if (body != null) {
+            if (body.get("database") != null && !body.get("database").toString().trim().isEmpty()) {
+                targetDb = body.get("database").toString().trim();
+            }
+            if (body.get("userId") != null) {
+                targetUserId = Long.valueOf(body.get("userId").toString().trim());
+            } else if (body.get("user_id") != null) {
+                targetUserId = Long.valueOf(body.get("user_id").toString().trim());
+            } else if (body.get("IS_TEST") != null) {
+                try {
+                    targetUserId = Long.valueOf(body.get("IS_TEST").toString().trim());
+                } catch (NumberFormatException ignored) {}
+            }
+            if (body.get("userType") != null) {
+                userType = body.get("userType").toString().trim();
+            }
+        }
+
+        if (targetDb == null || targetDb.isEmpty()) {
+            targetDb = defaultTestDatabase;
+        }
+
+        // Configure database routing
+        if (targetDb != null && !targetDb.isEmpty()) {
+            if ("superadmin".equalsIgnoreCase(targetDb) || "SuperAdmin_Classivo_Tenants".equalsIgnoreCase(targetDb)) {
+                TenantContext.setCurrentTenant("superadmin");
+                TenantContext.setDatabaseMode("system");
+                TenantContext.setTenantId("SYSTEM");
+            } else if ("Classivo_Shared_Tenants".equalsIgnoreCase(targetDb) || "shared".equalsIgnoreCase(targetDb)) {
+                TenantContext.setCurrentTenant("Classivo_Shared_Tenants");
+                TenantContext.setDatabaseMode("shared");
+                TenantContext.setTenantId("DEFAULT");
+            } else {
+                TenantContext.setCurrentTenant(targetDb);
+                TenantContext.setDatabaseMode("dedicated");
+
+                Optional<Tenant> tenantOpt = tenantRepository.findByDatabaseNameIgnoreCase(targetDb);
+                if (tenantOpt.isEmpty()) {
+                    tenantOpt = tenantRepository.findBySubdomainIgnoreCase(targetDb);
+                }
+                if (tenantOpt.isEmpty()) {
+                    tenantOpt = tenantRepository.findByTenantCodeIgnoreCase(targetDb);
+                }
+
+                if (tenantOpt.isPresent()) {
+                    TenantContext.setTenantId(tenantOpt.get().getTenantCode());
+                } else {
+                    TenantContext.setTenantId("DEFAULT");
+                }
+            }
+        }
+
+        Map<String, Object> user = authService.loginAsUserId(targetUserId, userType);
+        if (user == null) {
+            return ResponseEntity.status(404).body(ApiResponse.error("Test user not found with ID " + targetUserId + " in database '" + (targetDb != null ? targetDb : "default") + "'"));
+        }
+
+        user.put("target_database", targetDb);
+        log.info("Test auto-login successful for user ID: {} on database: {}", targetUserId, targetDb);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .status("success")
+                .data(user)
+                .message("Auto-login as user ID " + targetUserId + " on database " + (targetDb != null ? targetDb : "default") + " successful")
+                .build().withAdditional("user", user));
     }
 
     /**
@@ -110,13 +299,26 @@ public class AuthController {
             TenantContext.setDatabaseMode("shared");
             Tenant tenant = tenantService.validateTenantForLogin(tenantId);
 
-            // Route to correct database
-            TenantContext.setTenantId(tenantId);
-            String dbName = tenant.getEffectiveDatabaseName();
-            TenantContext.setCurrentTenant(dbName);
-            TenantContext.setDatabaseMode(tenant.getDatabaseType());
+            // Route to correct database based on database_type
+            TenantContext.setTenantId(tenant.getTenantCode());
+            String dbName;
+            if ("dedicated".equalsIgnoreCase(tenant.getDatabaseType())) {
+                dbName = databaseProvisioningService.resolveDedicatedDatabaseName(tenant);
+                if (!databaseProvisioningService.databaseExists(dbName)) {
+                    log.error("Dedicated database '{}' not found for institute '{}' ({})", dbName, tenant.getTenantName(), tenant.getTenantCode());
+                    return ResponseEntity.status(500).body(ApiResponse.error(
+                        "Dedicated database '" + dbName + "' not found for institute '" + tenant.getTenantName() + "' (" + tenant.getTenantCode() + "). Please contact Super Admin."
+                    ));
+                }
+                TenantContext.setCurrentTenant(dbName);
+                TenantContext.setDatabaseMode("dedicated");
+            } else {
+                dbName = "Classivo_Shared_Tenants";
+                TenantContext.setCurrentTenant(dbName);
+                TenantContext.setDatabaseMode("shared");
+            }
 
-            log.info("Routing login to database: {} mode: {}", dbName, tenant.getDatabaseType());
+            log.info("Routing login for user {} to database: {} (mode: {}, tenantCode: {})", username, dbName, tenant.getDatabaseType(), tenant.getTenantCode());
 
             Map<String, Object> user = authService.login(username, password);
             if (user != null) {
@@ -143,6 +345,18 @@ public class AuthController {
                         log.warn("Student login blocked on Basic plan for user: {} in tenant: {}", username, tenantId);
                         return ResponseEntity.status(403).body(ApiResponse.error("Student login is not available on the Basic plan. Please upgrade your institute plan to unlock Student portal."));
                     }
+                }
+
+                if ("staff".equals(role) && !instituteService.isStaffLoginEnabled()) {
+                    log.warn("Staff login blocked: disabled in Basic Settings for user: {} in tenant: {}", username, tenantId);
+                    clearLoginSession(user);
+                    return ResponseEntity.status(403).body(ApiResponse.error("Staff login is currently disabled by your institute. Please contact your administrator."));
+                }
+
+                if ("student".equals(role) && !instituteService.isStudentLoginEnabled()) {
+                    log.warn("Student login blocked: disabled in Basic Settings for user: {} in tenant: {}", username, tenantId);
+                    clearLoginSession(user);
+                    return ResponseEntity.status(403).body(ApiResponse.error("Student login is currently disabled by your institute. Please contact your administrator."));
                 }
 
                 user.put("tenant_code", tenantId);
@@ -183,9 +397,22 @@ public class AuthController {
 
         try {
             TenantContext.setTenantId(tenantCode);
-            String dbName = tenant.getEffectiveDatabaseName();
-            TenantContext.setCurrentTenant(dbName);
-            TenantContext.setDatabaseMode(tenant.getDatabaseType());
+            String dbName;
+            if ("dedicated".equalsIgnoreCase(tenant.getDatabaseType())) {
+                dbName = databaseProvisioningService.resolveDedicatedDatabaseName(tenant);
+                if (!databaseProvisioningService.databaseExists(dbName)) {
+                    log.error("Dedicated database '{}' not found for institute '{}' ({})", dbName, tenant.getTenantName(), tenant.getTenantCode());
+                    return ResponseEntity.status(500).body(ApiResponse.error(
+                        "Dedicated database '" + dbName + "' not found for institute '" + tenant.getTenantName() + "' (" + tenant.getTenantCode() + "). Please contact Super Admin."
+                    ));
+                }
+                TenantContext.setCurrentTenant(dbName);
+                TenantContext.setDatabaseMode("dedicated");
+            } else {
+                dbName = "Classivo_Shared_Tenants";
+                TenantContext.setCurrentTenant(dbName);
+                TenantContext.setDatabaseMode("shared");
+            }
 
             Map<String, Object> user = authService.login(username, password);
             if (user != null) {
@@ -209,6 +436,18 @@ public class AuthController {
                     if ("student".equals(role)) {
                         return ResponseEntity.status(403).body(ApiResponse.error("Student login is not available on the Basic plan. Please upgrade your institute plan to unlock Student portal."));
                     }
+                }
+
+                if ("staff".equals(role) && !instituteService.isStaffLoginEnabled()) {
+                    log.warn("Staff login blocked: disabled in Basic Settings for user: {} in tenant: {}", username, tenantCode);
+                    clearLoginSession(user);
+                    return ResponseEntity.status(403).body(ApiResponse.error("Staff login is currently disabled by your institute. Please contact your administrator."));
+                }
+
+                if ("student".equals(role) && !instituteService.isStudentLoginEnabled()) {
+                    log.warn("Student login blocked: disabled in Basic Settings for user: {} in tenant: {}", username, tenantCode);
+                    clearLoginSession(user);
+                    return ResponseEntity.status(403).body(ApiResponse.error("Student login is currently disabled by your institute. Please contact your administrator."));
                 }
 
                 user.put("tenant_code", tenantCode);
@@ -271,7 +510,7 @@ public class AuthController {
             // Main domain — no specific tenant
             Map<String, Object> info = new LinkedHashMap<>();
             info.put("is_main_domain", true);
-            info.put("message", "Welcome to Classivo. Please use your institute URL to login.");
+            info.put("message", "Welcome to LearnNexa. Please use your institute URL to login.");
             return ResponseEntity.ok(ApiResponse.success(info, "Main domain"));
         }
 
@@ -425,5 +664,22 @@ public class AuthController {
             return ResponseEntity.ok(ApiResponse.success(null, "Profile updated"));
         }
         return ResponseEntity.badRequest().body(ApiResponse.error("Failed to update profile"));
+    }
+
+    private void clearLoginSession(Map<String, Object> user) {
+        if (user == null) return;
+        try {
+            Long id = null;
+            Object idObj = user.get("id");
+            if (idObj instanceof Number n) {
+                id = n.longValue();
+            } else if (idObj != null) {
+                id = Long.valueOf(idObj.toString());
+            }
+            String type = (String) user.get("type");
+            authService.logout(id, type);
+        } catch (Exception e) {
+            log.warn("Could not clear session after blocking login: {}", e.getMessage());
+        }
     }
 }

@@ -6,7 +6,7 @@ import org.hibernate.annotations.Filter;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "tenant_file_metadata")
+@Table(name = "tenant_file_metadata", catalog = "superadmin_classivo_tenants")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

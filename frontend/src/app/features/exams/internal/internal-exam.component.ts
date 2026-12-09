@@ -1,6 +1,7 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { DataService } from '../../../services/data.service';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { BadgeComponent } from '../../../shared/ui/badge.component';
@@ -31,6 +32,7 @@ export class InternalExamComponent implements OnInit {
     isResultsListModalOpen = false;
     isConductModalOpen = false;
     allowPerformanceExams = false;
+    isConverting = false;
 
     selectedExam: any = null;
     selectedStudentIds: string[] = [];
@@ -105,7 +107,11 @@ export class InternalExamComponent implements OnInit {
         );
     }
 
-    constructor(private dataService: DataService, private toastService: ToastService) {
+    constructor(
+        private dataService: DataService,
+        private toastService: ToastService,
+        private router: Router
+    ) {
         this.newExam = this.resetExam();
     }
 
@@ -679,6 +685,29 @@ export class InternalExamComponent implements OnInit {
 
     toggleResultsView(view: 'graded' | 'pending') {
         this.resultsView = view;
+    }
+
+    convertToExamEntry() {
+        if (!this.selectedExam) return;
+        this.isConverting = true;
+        this.dataService.convertExamToEntry(this.selectedExam.id, 'internal').subscribe({
+            next: (res: any) => {
+                this.isConverting = false;
+                this.toastService.success(`Exam converted to Exam Entries! (${res?.student_count || 0} student score(s) recorded)`);
+                this.isResultsListModalOpen = false;
+                this.router.navigate(['/exams/entries'], {
+                    queryParams: {
+                        course_id: this.selectedExam.course_id || res?.course_id,
+                        entry_id: res?.entry_id
+                    }
+                });
+            },
+            error: (err: any) => {
+                this.isConverting = false;
+                console.error(err);
+                this.toastService.error(err?.error?.message || 'Failed to convert exam to exam entries.');
+            }
+        });
     }
 
     viewSubmissions(exam: any) {

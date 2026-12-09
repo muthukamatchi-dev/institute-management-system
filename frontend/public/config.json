@@ -1,8 +1,9 @@
 {
+    "database": "institute_db",
+    "IS_TEST": 1,
     "autoLogin": {
-        "enabled": false,
-        "username": "admin",
-        "password": "admin@123",
-        "tenantId": "default"
+        "enabled": true,
+        "userId": 1,
+        "database": "institute_db"
     }
 }

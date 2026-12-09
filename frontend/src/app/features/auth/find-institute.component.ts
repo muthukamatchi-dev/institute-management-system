@@ -25,7 +25,7 @@ interface InstituteResult {
             <!-- Logo -->
             <div class="text-center mb-8">
                 <div class="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full text-white text-3xl shadow-[0_0_40px_rgba(var(--color-primary-500),0.3)] mb-4 transform transition-all duration-700 hover:scale-110 active:scale-95 cursor-default">
-                    <span class="font-black drop-shadow-lg">C</span>
+                    <span class="font-black drop-shadow-lg">L</span>
                 </div>
                 <h1 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-b from-white to-slate-400 bg-clip-text text-transparent mb-2">
                     Find Your Institute
@@ -61,7 +61,7 @@ interface InstituteResult {
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-white font-bold text-sm truncate">{{ institute.name }}</p>
-                            <p class="text-slate-500 text-[11px] font-medium">{{ institute.subdomain }}.classivo.app</p>
+                            <p class="text-slate-500 text-[11px] font-medium">{{ institute.subdomain }}.learnnexa.app</p>
                         </div>
                         <div class="flex-shrink-0 text-primary-500 text-sm opacity-0 group-hover:opacity-100 transition-opacity">
                             →
@@ -92,7 +92,7 @@ interface InstituteResult {
 
             <!-- Footer -->
             <div class="mt-10 text-center text-slate-800">
-                <p class="text-[9px] font-bold uppercase tracking-[0.4em]">© 2024 Classivo. All rights reserved.</p>
+                <p class="text-[9px] font-bold uppercase tracking-[0.4em]">© 2024 LearnNexa. All rights reserved.</p>
             </div>
         </div>
     </div>

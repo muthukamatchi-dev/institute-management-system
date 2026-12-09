@@ -1,29 +1,304 @@
-<!-- Mobile Internal Exam Management Template -->
-<div class="m-internal-exam p-3 pb-24 space-y-4">
+<!-- Mobile Internal Exam Template -->
+<div class="m-internal-exam p-3.5 pb-24 space-y-4">
+  <!-- Header -->
   <div class="flex items-center justify-between">
     <div>
-      <h2 class="text-xl font-bold text-slate-800 dark:text-white">Internal Exams</h2>
-      <p class="text-xs text-slate-500">Class & batch tests</p>
+      <h2 class="text-xl font-black text-slate-800 dark:text-white tracking-tight">Internal Assessments</h2>
+      <p class="text-xs text-slate-500 font-medium">Batch and candidate classroom exams</p>
     </div>
-    <button (click)="isModalOpen = true" class="px-3.5 py-2 bg-indigo-600 text-white rounded-xl font-bold text-xs shadow-md">
-      + New Test
+    <button (click)="openCreateModal()" 
+      class="px-3 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all flex items-center gap-1 shadow-sm">
+      <span>+</span> Exam
     </button>
   </div>
 
-  <div class="space-y-3">
-    <div *ngFor="let exam of exams" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-2">
-      <div class="flex justify-between items-start">
-        <div>
-          <h3 class="font-bold text-slate-800 dark:text-white text-base">{{ exam.title }}</h3>
-          <p class="text-xs text-slate-500">{{ exam.course_name || 'Course Test' }}</p>
-        </div>
-        <span class="px-2.5 py-1 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-full text-xs font-bold">
-          {{ exam.total_marks || 100 }} Marks
-        </span>
+  <!-- Tabs Switcher -->
+  <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+    <button (click)="switchTab('exams')" 
+      [class.bg-white]="activeTab === 'exams'"
+      [class.dark:bg-slate-700]="activeTab === 'exams'"
+      [class.shadow-sm]="activeTab === 'exams'"
+      [class.text-primary-600]="activeTab === 'exams'"
+      class="flex-1 py-2 rounded-lg transition-all text-center">
+      Scheduled Exams ({{ exams.length }})
+    </button>
+    <button (click)="switchTab('evaluations')" 
+      [class.bg-white]="activeTab === 'evaluations'"
+      [class.dark:bg-slate-700]="activeTab === 'evaluations'"
+      [class.shadow-sm]="activeTab === 'evaluations'"
+      [class.text-primary-600]="activeTab === 'evaluations'"
+      class="flex-1 py-2 rounded-lg transition-all text-center">
+      Evaluations ({{ allSubmissions.length }})
+    </button>
+  </div>
+
+  <!-- TAB 1: Scheduled Exams -->
+  <div *ngIf="activeTab === 'exams'" class="space-y-3">
+    <!-- Search & Date Filter -->
+    <div class="space-y-2">
+      <div class="relative">
+        <input type="text" [(ngModel)]="examSearchQuery" (input)="onSearchChange()" placeholder="Search exam title..." 
+          class="w-full pl-8 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-white">
+        <span class="absolute left-2.5 top-2.5 text-slate-400 text-xs">🔍</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <select [(ngModel)]="createdSort" (change)="onCreatedSortChange()" 
+          class="flex-1 px-2.5 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300">
+          <option value="">All Time</option>
+          <option value="today">Today</option>
+          <option value="upcoming">Upcoming</option>
+          <option value="past">Completed</option>
+        </select>
+        <button *ngIf="examSearchQuery || createdSort || filterSpecificDate" (click)="clearFilters()" 
+          class="px-3 py-2 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold">
+          Clear
+        </button>
       </div>
     </div>
-    <div *ngIf="exams.length === 0" class="text-center py-6 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl">
-      No internal exams scheduled.
+
+    <!-- Exam Cards List -->
+    <div class="space-y-3">
+      <div *ngFor="let exam of exams" 
+        class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
+        
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <span class="px-2 py-0.5 bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 rounded-md text-[9px] font-black uppercase">
+              {{ exam.course_name || 'Internal Test' }}
+            </span>
+            <h3 class="text-sm font-black text-slate-800 dark:text-white mt-1">{{ exam.title }}</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+              📅 {{ (exam.exam_date | date:'dd-MM-yyyy') || 'Open Date' }} • ⏱️ {{ exam.duration_minutes }}m
+            </p>
+          </div>
+          <div class="text-right">
+            <span class="px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-bold">
+              {{ exam.total_marks }} Marks
+            </span>
+            <div class="flex items-center justify-end gap-1 mt-2">
+              <button (click)="editExam(exam)" class="p-1 bg-slate-50 dark:bg-slate-700 rounded text-xs">✏️</button>
+              <button (click)="viewPaper(exam)" class="p-1 bg-slate-50 dark:bg-slate-700 rounded text-xs">👁️</button>
+              <button (click)="deleteExam(exam.id)" class="p-1 bg-rose-50 dark:bg-rose-950/40 text-rose-600 rounded text-xs">🗑️</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-700">
+          <span>Questions: <strong>{{ exam.question_count || 0 }}</strong></span>
+          <span>Assigned: <strong>{{ exam.assigned_student_ids?.length || 0 }} Students</strong></span>
+        </div>
+
+        <!-- Action Row -->
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <button (click)="openAssignModal(exam)" 
+            class="py-2 bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 rounded-xl text-xs font-black uppercase">
+            Assign
+          </button>
+          <button (click)="openConductModal(exam)" 
+            class="py-2 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-black uppercase">
+            Conduct
+          </button>
+          <button (click)="viewResults(exam)" 
+            class="py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-black uppercase">
+            Results
+          </button>
+        </div>
+      </div>
+
+      <!-- Pagination for Exams -->
+      <div *ngIf="totalPages > 1" class="flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 text-xs">
+        <button (click)="prevPage()" [disabled]="currentPage === 1" class="px-3 py-1 bg-slate-100 dark:bg-slate-700 disabled:opacity-30 rounded-lg font-bold">
+          Prev
+        </button>
+        <span class="font-bold text-slate-500">{{ currentPage }} / {{ totalPages }}</span>
+        <button (click)="nextPage()" [disabled]="currentPage >= totalPages" class="px-3 py-1 bg-slate-100 dark:bg-slate-700 disabled:opacity-30 rounded-lg font-bold">
+          Next
+        </button>
+      </div>
+
+      <!-- Empty State -->
+      <div *ngIf="exams.length === 0" class="py-12 text-center bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-4">
+        <div class="text-3xl mb-2">📝</div>
+        <p class="text-xs font-bold text-slate-400">No scheduled internal exams found.</p>
+        <button (click)="openCreateModal()" class="mt-2 text-xs font-black text-primary-600 uppercase hover:underline">
+          + Create First Exam
+        </button>
+      </div>
     </div>
   </div>
+
+  <!-- TAB 2: Evaluations & Submissions -->
+  <div *ngIf="activeTab === 'evaluations'" class="space-y-3">
+    <div class="space-y-2">
+      <div *ngFor="let sub of allSubmissions" 
+        class="p-3.5 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 space-y-2">
+        <div class="flex justify-between items-start">
+          <div>
+            <h4 class="text-xs font-black text-slate-800 dark:text-white">{{ sub.student_name }}</h4>
+            <p class="text-[10px] text-slate-400">{{ sub.exam_title }} • Reg: {{ sub.reg_number }}</p>
+          </div>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold" 
+            [class]="sub.status === 'evaluated' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'">
+            {{ sub.status || 'Pending' }}
+          </span>
+        </div>
+        <div class="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-700 text-xs">
+          <span class="font-bold text-slate-500">Score: {{ sub.score !== null ? sub.score + 'M' : 'Ungraded' }}</span>
+          <button (click)="evaluate(sub)" class="px-3 py-1 bg-primary-600 text-white rounded-lg font-bold text-xs">
+            Review Paper →
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="allSubmissions.length === 0" class="py-10 text-center bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400">
+        No candidate submissions found.
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: Create / Edit Exam Modal -->
+  <app-modal [isOpen]="isModalOpen" (onClose)="isModalOpen = false" (onSubmit)="saveExam()"
+    [title]="newExam.id ? 'Edit Internal Exam' : 'Create Internal Exam'" actionLabel="Save Exam">
+    <div class="space-y-3.5 p-1 text-xs">
+      <div>
+        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Assessment Title *</label>
+        <input type="text" [(ngModel)]="newExam.title" placeholder="e.g. Unit 1 Midterm Assessment"
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Course Association *</label>
+        <select [(ngModel)]="newExam.course_id" 
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+          <option value="">Select Target Course</option>
+          <option *ngFor="let c of courses" [value]="c.id">{{ c.name }}</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">Duration (Mins)</label>
+          <input type="number" [(ngModel)]="newExam.duration_minutes" class="w-full px-2 py-2 bg-slate-50 dark:bg-slate-800 border rounded-xl font-bold">
+        </div>
+        <div>
+          <label class="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">Pass %</label>
+          <input type="number" [(ngModel)]="newExam.pass_percentage" class="w-full px-2 py-2 bg-slate-50 dark:bg-slate-800 border rounded-xl font-bold">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Exam Date</label>
+          <app-date-picker [(ngModel)]="newExam.exam_date"></app-date-picker>
+        </div>
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Start Time</label>
+          <input type="time" [(ngModel)]="newExam.start_time" class="w-full px-2 py-2 bg-slate-50 dark:bg-slate-800 border rounded-xl font-bold">
+        </div>
+      </div>
+
+      <div *ngIf="customFieldsRenderer?.fields?.length" class="p-2 bg-slate-50 dark:bg-slate-800 rounded-xl">
+        <app-custom-fields-renderer location="internal_exam" [entityId]="newExam.id"></app-custom-fields-renderer>
+      </div>
+
+      <!-- Question Builder Section -->
+      <div class="p-3 bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+        <h4 class="text-xs font-black uppercase text-slate-700 dark:text-slate-300">Question Builder</h4>
+        <app-question-builder (onQuestionAdd)="onQuestionAdded($event)" (onQuestionUpdate)="onQuestionUpdated($event)"></app-question-builder>
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- MODAL 2: Assign Students Modal -->
+  <app-modal [isOpen]="isAssignModalOpen" (onClose)="isAssignModalOpen = false" (onSubmit)="confirmAssignment()"
+    title="Assign Students to Exam" actionLabel="Save Assignments">
+    <div class="space-y-3 p-1 text-xs">
+      <div class="relative">
+        <input type="text" [(ngModel)]="studentSearchQuery" placeholder="Search student name or reg..." 
+          class="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-xl text-xs">
+        <span class="absolute left-2.5 top-2.5 text-slate-400 text-xs">🔍</span>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <div class="flex gap-2">
+          <button (click)="switchAssignTab('unassigned')" [class.font-black]="assignTab === 'unassigned'" class="text-xs">Unassigned</button>
+          <button (click)="switchAssignTab('assigned')" [class.font-black]="assignTab === 'assigned'" class="text-xs">Assigned</button>
+        </div>
+        <button *ngIf="assignTab === 'unassigned'" (click)="toggleAllStudents()" class="text-xs font-bold text-primary-600">Toggle All</button>
+      </div>
+
+      <div class="max-h-60 overflow-y-auto space-y-1.5">
+        <div *ngFor="let s of filteredStudents" (click)="toggleStudentSelection(s.id)" 
+          class="p-2.5 rounded-xl border flex items-center justify-between cursor-pointer"
+          [class.bg-primary-50]="selectedStudentIds.includes(s.id)"
+          [class.border-primary-500]="selectedStudentIds.includes(s.id)">
+          <div>
+            <p class="font-bold">{{ s.name }}</p>
+            <p class="text-[10px] text-slate-400">Reg: {{ s.regNumber }} • Batch: {{ s.batchName || 'Direct' }}</p>
+          </div>
+          <input type="checkbox" [checked]="selectedStudentIds.includes(s.id)" class="rounded text-primary-600">
+        </div>
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- MODAL 3: Conduct Performance Modal -->
+  <app-modal [isOpen]="isConductModalOpen" (onClose)="isConductModalOpen = false" [showFooter]="false"
+    [title]="'Conduct Exam: ' + (selectedExam?.title || '')">
+    <div class="space-y-3 p-1 text-xs">
+      <p class="font-bold text-slate-800 dark:text-white">Active Candidates</p>
+      <div class="space-y-2 max-h-60 overflow-y-auto">
+        <div *ngFor="let student of pendingAssignments" class="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-between">
+          <div>
+            <p class="font-bold">{{ student.student_name || student.name }}</p>
+            <p class="text-[10px] text-slate-400">Reg: {{ student.reg_number }}</p>
+          </div>
+          <button (click)="startEvaluation(student)" class="px-3 py-1 bg-emerald-600 text-white rounded-lg font-bold text-xs">
+            Score Sheet →
+          </button>
+        </div>
+        <div *ngIf="!pendingAssignments?.length" class="text-center py-6 text-slate-400">
+          No candidates currently taking or pending assessment.
+        </div>
+      </div>
+      <div class="pt-2 border-t text-right">
+        <button (click)="isConductModalOpen = false" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold">Close</button>
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- MODAL 4: Paper Preview Modal -->
+  <app-modal [isOpen]="isPaperModalOpen" (onClose)="isPaperModalOpen = false" [showFooter]="false" title="Paper Preview">
+    <div class="space-y-3 p-1 text-xs">
+      <app-branding-header [settings]="settings" [title]="selectedExam?.title || ''"></app-branding-header>
+      <div class="max-h-[60vh] overflow-y-auto space-y-2">
+        <div *ngFor="let q of selectedExam?.questions; let i = index" class="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl">
+          <p class="font-bold">{{ i + 1 }}. {{ q.question_text }}</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t">
+        <button (click)="isPaperModalOpen = false" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold">Close</button>
+        <button onclick="window.print()" class="px-4 py-2 bg-primary-600 text-white font-bold rounded-xl">Print</button>
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- MODAL 5: Evaluation Modal -->
+  <app-modal [isOpen]="isEvaluationModalOpen" (onClose)="closeEvaluationModal()" 
+    [title]="'Reviewing: ' + (activeReport?.student_name || activeSubmission?.student_name || 'Candidate')" 
+    [actionLabel]="activeReport?.status === 'evaluated' ? '' : 'Submit Final Evaluation'"
+    [showFooter]="activeReport?.status !== 'evaluated'"
+    (onSubmit)="activeReport ? submitEvaluation() : savePerformance()">
+    <div class="space-y-3 p-1 text-xs">
+      <div class="p-2.5 bg-slate-50 dark:bg-slate-800 rounded-xl">
+        <p class="font-bold">{{ activeReport?.student_name || activeSubmission?.student_name }}</p>
+        <p class="text-[10px] text-slate-400">Exam: {{ activeReport?.exam_title || activeSubmission?.exam_title }}</p>
+      </div>
+      <div>
+        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Score / Feedback</label>
+        <p class="text-slate-500">Please review question responses or enter final score.</p>
+      </div>
+    </div>
+  </app-modal>
 </div>

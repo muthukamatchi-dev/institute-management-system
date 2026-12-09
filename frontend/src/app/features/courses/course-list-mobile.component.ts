@@ -9,10 +9,12 @@ import { CustomFieldsRendererComponent } from '../../shared/ui/custom-fields-ren
 import { GDriveImagePipe } from '../../shared/pipes/gdrive.pipe';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 
+import { BadgeComponent } from '../../shared/ui/badge.component';
+
 @Component({
   selector: 'app-course-list-mobile',
   standalone: true,
-  imports: [CommonModule, FormsModule, ModalComponent, CustomFieldsRendererComponent, GDriveImagePipe, DatePickerComponent],
+  imports: [CommonModule, FormsModule, ModalComponent, CustomFieldsRendererComponent, GDriveImagePipe, DatePickerComponent, BadgeComponent],
   templateUrl: './course-list-mobile.component.html'
 })
 export class CourseListMobileComponent extends CourseListComponent {

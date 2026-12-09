@@ -1,28 +1,312 @@
 <!-- Mobile Question Bank Template -->
-<div class="m-question-bank p-3 pb-24 space-y-4">
-  <div class="flex items-center justify-between">
+<div class="m-question-bank p-3.5 pb-24 space-y-4">
+  <!-- Header -->
+  <div class="flex items-center justify-between gap-2">
     <div>
-      <h2 class="text-xl font-bold text-slate-800 dark:text-white">Question Bank</h2>
-      <p class="text-xs text-slate-500">Repository of test templates</p>
+      <h2 class="text-xl font-black text-slate-800 dark:text-white">Question Bank</h2>
+      <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Reusable Exam Papers</p>
     </div>
-    <button (click)="openCreateModal()" class="px-3.5 py-2 bg-indigo-600 text-white rounded-xl font-bold text-xs shadow-md">
-      + Add Paper
-    </button>
+    <div class="flex items-center gap-1.5">
+      <button (click)="openImportDocModal()"
+        class="px-2.5 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-black flex items-center gap-1">
+        <span>📄</span> Doc
+      </button>
+      <button (click)="openCreateModal()"
+        class="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-black text-xs uppercase tracking-wider shadow-md shadow-primary-500/20 flex items-center gap-1">
+        <span>+</span> Paper
+      </button>
+    </div>
   </div>
 
-  <input type="text" [(ngModel)]="templateSearchTerm" placeholder="Search paper templates..." 
-         class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-800 dark:text-white shadow-sm">
+  <!-- Horizontal Scrollable Course Selection Pills -->
+  <div class="space-y-1.5">
+    <div class="flex items-center justify-between px-1">
+      <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Select Course</span>
+      <span *ngIf="selectedCourse" class="text-[10px] font-bold text-primary-600">{{ selectedCourse.name }}</span>
+    </div>
+    <div class="flex gap-2 overflow-x-auto pb-1.5 scrollbar-none">
+      <button *ngFor="let course of filteredCourses" (click)="selectCourse(course)"
+        [class.bg-primary-600]="selectedCourse?.id === course.id" [class.text-white]="selectedCourse?.id === course.id"
+        [class.bg-white]="selectedCourse?.id !== course.id" [class.dark:bg-slate-800]="selectedCourse?.id !== course.id"
+        [class.text-slate-700]="selectedCourse?.id !== course.id"
+        [class.dark:text-slate-200]="selectedCourse?.id !== course.id"
+        class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-xs border border-slate-200 dark:border-slate-700 transition-all shrink-0">
+        {{ course.name }}
+      </button>
+    </div>
+  </div>
 
-  <div class="space-y-3">
-    <div *ngFor="let item of filteredTemplates" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-2">
-      <div class="flex justify-between items-start">
-        <h3 class="font-bold text-slate-800 dark:text-white text-sm">{{ item.title }}</h3>
-        <span class="text-xs text-slate-400 font-bold">{{ item.questions?.length || 0 }} Qs</span>
+  <!-- Subject Filter & Search Bar -->
+  <div *ngIf="selectedCourse" class="space-y-2">
+    <div class="flex items-center gap-2">
+      <!-- Subject dropdown for standard courses -->
+      <select *ngIf="isCourseStandard(selectedCourse)" [(ngModel)]="selectedSubject"
+        class="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none flex-1">
+        <option value="">All Subjects</option>
+        <option *ngFor="let sub of currentCourseSubjects" [value]="sub.name || sub">{{ sub.name || sub }}</option>
+      </select>
+
+      <div class="relative flex-1">
+        <input type="text" [(ngModel)]="templateSearchTerm" placeholder="Search papers..."
+          class="w-full pl-8 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-white">
+        <span class="absolute left-2.5 top-2.5 text-slate-400 text-xs">🔍</span>
       </div>
-      <p class="text-xs text-slate-500">{{ item.subject || 'General' }}</p>
-    </div>
-    <div *ngIf="filteredTemplates.length === 0" class="text-center py-6 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl">
-      No question papers found.
     </div>
   </div>
+
+  <!-- If No Course Selected -->
+  <div *ngIf="!selectedCourse"
+    class="py-12 text-center bg-white dark:bg-slate-800/60 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-4">
+    <div class="text-3xl mb-2">📚</div>
+    <h3 class="text-sm font-black text-slate-800 dark:text-white">Choose a Course</h3>
+    <p class="text-xs text-slate-400 mt-1">Tap one of the courses above to explore and manage question templates.</p>
+  </div>
+
+  <!-- Templates List -->
+  <div *ngIf="selectedCourse" class="space-y-3">
+    <div *ngFor="let template of filteredTemplates"
+      class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
+
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <span *ngIf="template.subject"
+            class="px-2 py-0.5 bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 rounded-md text-[9px] font-black uppercase">
+            {{ template.subject }}
+          </span>
+          <h3 class="text-sm font-black text-slate-800 dark:text-white mt-1">{{ template.title }}</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">{{ template.questions?.length || 0 }} Questions</p>
+        </div>
+        <div class="flex items-center gap-1">
+          <button (click)="editTemplate(template)" class="p-1.5 bg-slate-100 dark:bg-slate-700 rounded-lg text-xs"
+            title="Edit">✏️</button>
+          <button (click)="copyTemplate(template)" class="p-1.5 bg-slate-100 dark:bg-slate-700 rounded-lg text-xs"
+            title="Duplicate">📋</button>
+          <button (click)="deleteTemplate(template.id)"
+            class="p-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 rounded-lg text-xs" title="Delete">🗑️</button>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center gap-2">
+        <button (click)="viewTemplate(template)"
+          class="flex-1 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1">
+          <span>👁️</span> View
+        </button>
+        <button (click)="openConductModal(template)"
+          class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-1">
+          <span>⚡</span> Conduct
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="filteredTemplates.length === 0"
+      class="py-10 text-center bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-4">
+      <div class="text-3xl mb-2">📄</div>
+      <p class="text-xs font-bold text-slate-400">No question papers found for this course.</p>
+      <button (click)="openCreateModal()" class="mt-2 text-xs font-black text-primary-600 uppercase hover:underline">
+        + Create First Paper
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal 1: Create / Edit Template -->
+  <app-modal [isOpen]="isCreateModalOpen" (onClose)="isCreateModalOpen = false" (onSubmit)="saveTemplate()"
+    [title]="newTemplate.id ? 'Edit Question Paper' : 'Create Question Paper'"
+    [actionLabel]="newTemplate.id ? 'Update Paper' : 'Save Paper'" size="full">
+
+    <div class="space-y-4 p-1">
+      <div>
+        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Paper Title *</label>
+        <input type="text" [(ngModel)]="newTemplate.title" placeholder="e.g. Midterm Examination 2026"
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold">
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Course</label>
+          <select [(ngModel)]="newTemplate.courseId"
+            class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold">
+            <option *ngFor="let c of courses" [value]="c.id">{{ c.name }}</option>
+          </select>
+        </div>
+        <div *ngIf="isNewTemplateCourseStandard()">
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Subject</label>
+          <select [(ngModel)]="newTemplate.subject"
+            class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold">
+            <option value="">Select Subject</option>
+            <option *ngFor="let sub of parseCourseSubjects(getNewTemplateCourse()?.subjects)" [value]="sub.name || sub">
+              {{ sub.name || sub }}
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <div *ngIf="customFieldsRenderer?.fields?.length" class="p-2 bg-slate-50 dark:bg-slate-800 rounded-xl">
+        <app-custom-fields-renderer location="question_template"
+          [entityId]="newTemplate.id"></app-custom-fields-renderer>
+      </div>
+
+      <!-- Quick Action Buttons for Sections -->
+      <div class="flex items-center justify-between p-2 bg-slate-50 dark:bg-slate-800 rounded-xl text-xs">
+        <div class="flex items-center gap-1.5">
+          <button type="button" (click)="addSectionTitle()"
+            class="px-2 py-1 bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 font-bold rounded-lg text-[11px]">
+            + Title
+          </button>
+          <button type="button" (click)="addSectionBreak()"
+            class="px-2 py-1 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-bold rounded-lg text-[11px]">
+            + Section
+          </button>
+        </div>
+        <span class="font-black text-primary-600 text-[11px]">Marks: {{ getTemplateTotalMarks() }}</span>
+      </div>
+
+      <!-- Question Builder Form Component -->
+      <div
+        class="p-3 bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+        <h4 class="text-xs font-black uppercase text-slate-700 dark:text-slate-300">
+          {{ (questionBuilder && questionBuilder.editIndex !== null) ? '✏️ Edit Question' : '➕ Add Question' }}
+        </h4>
+        <app-question-builder (onQuestionAdd)="onQuestionAdded($event)"
+          (onQuestionUpdate)="onQuestionUpdated($event)"></app-question-builder>
+      </div>
+
+      <!-- Questions Reorderable List -->
+      <div class="space-y-2">
+        <h4 class="text-xs font-black uppercase text-slate-500">Added Items ({{ newTemplate.questions?.length || 0 }})
+        </h4>
+        <div *ngFor="let q of newTemplate.questions; let i = index"
+          class="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
+          <!-- Section Break -->
+          <div *ngIf="q.question_type === 'section_break' || q.is_section_break"
+            class="flex items-center justify-between gap-1 text-amber-600">
+            <span
+              class="px-1.5 py-0.5 bg-amber-100 dark:bg-amber-950 text-[10px] font-black uppercase rounded">SECTION</span>
+            <input type="text" [(ngModel)]="q.question_text"
+              class="flex-1 px-2 py-1 bg-slate-50 dark:bg-slate-900 border rounded font-black text-xs">
+            <button type="button" (click)="removeQuestion(i)" class="text-rose-500 p-1">🗑️</button>
+          </div>
+
+          <!-- Section Title -->
+          <div
+            *ngIf="(q.is_section_title || q.question_type === 'section_header') && q.question_type !== 'section_break'"
+            class="flex items-center justify-between gap-1 text-slate-700 dark:text-slate-200">
+            <span class="text-[10px] font-black uppercase">TITLE:</span>
+            <input type="text" [(ngModel)]="q.question_text"
+              class="flex-1 px-2 py-1 bg-slate-50 dark:bg-slate-900 border rounded font-bold text-xs">
+            <button type="button" (click)="removeQuestion(i)" class="text-rose-500 p-1">🗑️</button>
+          </div>
+
+          <!-- Question Item -->
+          <div
+            *ngIf="!q.is_section_title && !q.is_section_break && q.question_type !== 'section_header' && q.question_type !== 'section_break'"
+            class="space-y-1">
+            <div class="flex items-start justify-between gap-2">
+              <p class="font-bold text-slate-800 dark:text-white"><span class="text-primary-600">Q{{ i + 1 }}.</span> {{
+                q.question_text }}</p>
+              <span
+                class="px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded text-[10px] font-bold shrink-0">
+                {{ q.marks }}M
+              </span>
+            </div>
+            <div class="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-700">
+              <span class="text-[10px] text-slate-400 uppercase">{{ q.question_type }}</span>
+              <div class="flex items-center gap-1">
+                <button type="button" (click)="moveQuestionUp(i)" [disabled]="i === 0"
+                  class="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 rounded text-[10px]">▲</button>
+                <button type="button" (click)="moveQuestionDown(i)" [disabled]="i === newTemplate.questions.length - 1"
+                  class="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 rounded text-[10px]">▼</button>
+                <button type="button" (click)="startEditQuestion(i)"
+                  class="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 rounded text-[10px]">✏️</button>
+                <button type="button" (click)="removeQuestion(i)"
+                  class="px-2 py-0.5 bg-rose-50 dark:bg-rose-900/40 text-rose-600 rounded text-[10px]">🗑️</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- Modal 2: Conduct Exam Modal -->
+  <app-modal [isOpen]="isConductModalOpen" (onClose)="isConductModalOpen = false" (onSubmit)="confirmConduct()"
+    title="Conduct Assessment" actionLabel="Launch Assessment">
+    <div class="space-y-3.5 p-1 text-xs">
+      <div>
+        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Assessment Title
+          *</label>
+        <input type="text" [(ngModel)]="conductSettings.title"
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Access Mode</label>
+        <select [(ngModel)]="conductSettings.examType"
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+          <option value="internal">Internal (Enrolled Students)</option>
+          <option value="external">External (Public Link)</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Duration
+            (Mins)</label>
+          <input type="number" [(ngModel)]="conductSettings.duration_minutes"
+            class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+        </div>
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Pass Score
+            (%)</label>
+          <input type="number" [(ngModel)]="conductSettings.pass_percentage"
+            class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Assessment Date</label>
+        <app-date-picker [(ngModel)]="conductSettings.date"></app-date-picker>
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- Modal 3: Import Word / Docx Modal -->
+  <app-modal [isOpen]="isImportDocModalOpen" (onClose)="isImportDocModalOpen = false"
+    (onSubmit)="confirmImportDocQuestions()" title="Import Questions (DOCX / PDF)" actionLabel="Import Questions">
+    <div class="space-y-3 p-1 text-xs">
+      <div class="p-4 border-2 border-dashed border-indigo-200 dark:border-indigo-800 rounded-2xl text-center">
+        <span class="text-2xl">📄</span>
+        <p class="font-bold text-slate-700 dark:text-slate-300 mt-1">Select Word / PDF Document</p>
+        <input type="file" (change)="onDocFileSelected($event)" accept=".docx,.doc,.pdf,.txt,.csv" class="mt-2 text-xs">
+      </div>
+      <div *ngIf="parsedDocQuestions?.length"
+        class="p-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl text-emerald-700 text-xs font-bold">
+        Detected {{ parsedDocQuestions.length }} questions from document!
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- Modal 4: View Paper / Print Modal -->
+  <app-modal [isOpen]="isViewModalOpen" (onClose)="isViewModalOpen = false" [showFooter]="false"
+    [title]="(selectedTemplate?.title || 'Question Paper') + ' Preview'">
+    <div class="space-y-4 p-1 text-xs">
+      <app-branding-header [settings]="settings" [title]="selectedTemplate?.title || ''"></app-branding-header>
+      <div class="space-y-3 max-h-[60vh] overflow-y-auto">
+        <div *ngFor="let q of selectedTemplate?.questions; let i = index"
+          class="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl">
+          <p class="font-bold">{{ i + 1 }}. {{ q.question_text }}</p>
+          <div *ngIf="q.options?.length" class="grid grid-cols-2 gap-1 mt-1 text-slate-500">
+            <span *ngFor="let opt of q.options">• {{ opt.option_text }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <button (click)="isViewModalOpen = false"
+          class="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold">Close</button>
+        <button onclick="window.print()" class="px-4 py-2 bg-primary-600 text-white font-bold rounded-xl">Print
+          Paper</button>
+      </div>
+    </div>
+  </app-modal>
 </div>

@@ -1,36 +1,162 @@
-<div class="p-4 space-y-4 pb-20">
-  <div class="flex items-center justify-between">
+<div class="p-4 space-y-4 pb-24">
+  <!-- Header -->
+  <div class="flex items-center justify-between gap-2">
     <div>
-      <h1 class="text-2xl font-black text-slate-800 dark:text-white">Programs</h1>
-      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Career Pathways</p>
+      <h1 class="text-xl font-black text-slate-800 dark:text-white">Programs</h1>
+      <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Career Pathways & Tracks</p>
+    </div>
+    <button (click)="openCreateModal()" 
+      class="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md shadow-primary-500/20 shrink-0 flex items-center gap-1.5">
+      <span>+</span> Create
+    </button>
+  </div>
+
+  <!-- Search & Status Filter -->
+  <div class="space-y-2">
+    <div class="relative">
+      <input type="text" [(ngModel)]="searchTerm" placeholder="Search programs or category..." 
+        class="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium">
+      <span class="absolute left-3 top-3 text-slate-400 text-xs">🔍</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <select [(ngModel)]="statusFilter" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300">
+        <option value="all">All Statuses</option>
+        <option value="active">Active Only</option>
+        <option value="inactive">Inactive Only</option>
+      </select>
     </div>
   </div>
 
-  <div class="relative">
-    <input type="text" [(ngModel)]="searchTerm" placeholder="Search programs..." 
-      class="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs font-medium">
-    <span class="absolute left-3 top-3 text-slate-400 text-sm">🔍</span>
-  </div>
-
+  <!-- Programs List -->
   <div class="space-y-3">
     <div *ngFor="let program of filteredPrograms()" 
-      class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-soft">
-      <div class="flex items-center justify-between mb-2">
+      class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm space-y-3">
+      
+      <div class="flex items-center justify-between gap-2">
         <span class="px-2.5 py-0.5 bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 text-[9px] font-black uppercase rounded-lg">
           {{ program.category || 'Program' }}
         </span>
-        <span class="text-xs font-black text-emerald-600 dark:text-emerald-400">₹{{ program.totalFee | number }}</span>
+        <span class="px-2 py-0.5 text-[9px] font-black uppercase rounded-md border"
+          [class]="program.status === 'active' ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-800' : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:border-slate-700'">
+          {{ program.status }}
+        </span>
       </div>
 
-      <h3 class="text-lg font-black text-slate-800 dark:text-white leading-tight">{{ program.name }}</h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{{ program.description }}</p>
+      <div>
+        <h3 class="text-base font-black text-slate-800 dark:text-white leading-snug">{{ program.name }}</h3>
+        <p *ngIf="program.description" class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{{ program.description }}</p>
+      </div>
 
-      <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-        <span class="text-[10px] font-bold text-slate-400 uppercase">{{ program.moduleCount || 0 }} Modules • {{ program.totalDuration }}</span>
-        <button (click)="openBuilder(program.id)" class="px-4 py-2 bg-primary-600 text-white text-[10px] font-black uppercase rounded-xl">
-          Builder →
+      <!-- Quick Metrics -->
+      <div class="grid grid-cols-3 gap-1.5 p-2 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-center">
+        <div>
+          <p class="text-[8px] font-black text-slate-400 uppercase">Modules</p>
+          <p class="text-xs font-black text-slate-800 dark:text-white">{{ program.moduleCount || 0 }}</p>
+        </div>
+        <div>
+          <p class="text-[8px] font-black text-slate-400 uppercase">Duration</p>
+          <p class="text-[11px] font-black text-slate-800 dark:text-white truncate">{{ program.totalDuration || '6M' }}</p>
+        </div>
+        <div>
+          <p class="text-[8px] font-black text-slate-400 uppercase">Fee</p>
+          <p class="text-xs font-black text-emerald-600 dark:text-emerald-400">₹{{ program.totalFee | number }}</p>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+        <button (click)="openBuilder(program.id)" 
+          class="flex-1 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-sm flex items-center justify-center gap-1">
+          <span>⚙️</span> Builder
+        </button>
+        <button (click)="openEditModal(program)" 
+          class="p-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl">
+          ✏️
+        </button>
+        <button (click)="deleteProgram(program)" 
+          class="p-2 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-xl">
+          🗑️
         </button>
       </div>
     </div>
+
+    <!-- Empty State -->
+    <div *ngIf="filteredPrograms().length === 0" class="py-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-4">
+      <div class="text-3xl mb-2">🎓</div>
+      <p class="text-sm font-black text-slate-700 dark:text-slate-300">No Professional Programs found.</p>
+      <p class="text-[11px] text-slate-400 mt-1">Create your first Program pathway to get started.</p>
+      <button (click)="openCreateModal()" class="mt-3 px-4 py-2 bg-primary-600 text-white text-xs font-black uppercase rounded-xl">
+        + Create Program
+      </button>
+    </div>
   </div>
+
+  <!-- Create/Edit Program Modal -->
+  <app-modal [isOpen]="isModalOpen" (closeModal)="closeModal()" [showFooter]="false" [title]="editingProgram ? 'Edit Program' : 'Create New Program'">
+    <div class="space-y-3.5 p-1">
+      <div>
+        <label class="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Program Name *</label>
+        <input type="text" [(ngModel)]="newProgram.name" placeholder="e.g. DCA – Diploma in Computer Applications" 
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Code</label>
+          <input type="text" [(ngModel)]="newProgram.programCode" placeholder="PROG-DCA" 
+            class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+        </div>
+        <div>
+          <label class="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Category</label>
+          <input type="text" [(ngModel)]="newProgram.category" placeholder="Software & IT" 
+            class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Duration</label>
+          <input type="text" [(ngModel)]="newProgram.totalDuration" placeholder="6 Months" 
+            class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+        </div>
+        <div>
+          <label class="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Total Fee (₹)</label>
+          <input type="number" [(ngModel)]="newProgram.totalFee" placeholder="15000" 
+            class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Fee Mode</label>
+          <select [(ngModel)]="newProgram.feeMode" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+            <option value="lump_sum">Lump Sum</option>
+            <option value="per_module">Per Module</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Status</label>
+          <select [(ngModel)]="newProgram.status" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Description</label>
+        <textarea [(ngModel)]="newProgram.description" rows="2" placeholder="Course details..." 
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"></textarea>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <button (click)="closeModal()" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold uppercase rounded-xl">
+          Cancel
+        </button>
+        <button (click)="saveProgram()" [disabled]="isSaving" class="px-5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-black uppercase rounded-xl shadow-md shadow-primary-500/20">
+          {{ isSaving ? 'Saving...' : (editingProgram ? 'Update' : 'Create') }}
+        </button>
+      </div>
+    </div>
+  </app-modal>
 </div>

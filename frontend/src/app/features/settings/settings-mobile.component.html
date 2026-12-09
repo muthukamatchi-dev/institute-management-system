@@ -1,150 +1,1006 @@
 <!-- Mobile Settings Template -->
-<div class="m-settings p-3 pb-24 space-y-4">
-  <!-- Top Navigation Pills -->
-  <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-none border-b border-slate-200 dark:border-slate-800">
-    <button (click)="activeSection = 'general'; activePage = 'overview'"
-            [class.border-b-2]="activeSection === 'general'"
-            [class.border-indigo-600]="activeSection === 'general'"
-            [class.text-indigo-600]="activeSection === 'general'"
-            class="px-3 py-2 text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-400">
-      ⚙️ General
+<div class="m-settings p-4 pb-28 space-y-5 bg-slate-950 min-h-screen text-slate-100">
+  
+  <!-- Top Header -->
+  <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+    <div>
+      <h1 class="text-xl font-black text-white tracking-tight">Settings</h1>
+      <p class="text-[11px] text-slate-400">Configure institute & system preferences</p>
+    </div>
+    <div *ngIf="saveStatus" class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider transition-all"
+      [class.bg-emerald-500/20]="saveStatus === 'saved'"
+      [class.text-emerald-400]="saveStatus === 'saved'"
+      [class.bg-amber-500/20]="saveStatus === 'saving'"
+      [class.text-amber-400]="saveStatus === 'saving'"
+      [class.bg-rose-500/20]="saveStatus === 'error'"
+      [class.text-rose-400]="saveStatus === 'error'">
+      {{ saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved ✓' : 'Error ✕' }}
+    </div>
+  </div>
+
+  <!-- Primary Section Nav Tabs -->
+  <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-none border-b border-slate-800 text-xs font-bold">
+    <button (click)="setSection('general', 'overview')"
+      [class.border-b-2]="activeSection === 'general'"
+      [class.border-primary-500]="activeSection === 'general'"
+      [class.text-primary-400]="activeSection === 'general'"
+      [class.text-slate-400]="activeSection !== 'general'"
+      class="px-3 py-2 whitespace-nowrap transition-colors flex items-center gap-1.5">
+      <span>⚙️</span> General
     </button>
-    <button (click)="activeSection = 'info'; activePage = 'institute-profile'"
-            [class.border-b-2]="activeSection === 'info'"
-            [class.border-indigo-600]="activeSection === 'info'"
-            [class.text-indigo-600]="activeSection === 'info'"
-            class="px-3 py-2 text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-400">
-      🏫 Profile
+    <button (click)="setSection('info', 'institute-profile')"
+      [class.border-b-2]="activeSection === 'info'"
+      [class.border-primary-500]="activeSection === 'info'"
+      [class.text-primary-400]="activeSection === 'info'"
+      [class.text-slate-400]="activeSection !== 'info'"
+      class="px-3 py-2 whitespace-nowrap transition-colors flex items-center gap-1.5">
+      <span>🏫</span> Profile
     </button>
-    <button (click)="activeSection = 'automation'; activePage = 'student-id'"
-            [class.border-b-2]="activeSection === 'automation'"
-            [class.border-indigo-600]="activeSection === 'automation'"
-            [class.text-indigo-600]="activeSection === 'automation'"
-            class="px-3 py-2 text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-400">
-      🔢 ID Auto
+    <button (click)="setSection('automation', 'student-id')"
+      [class.border-b-2]="activeSection === 'automation'"
+      [class.border-primary-500]="activeSection === 'automation'"
+      [class.text-primary-400]="activeSection === 'automation'"
+      [class.text-slate-400]="activeSection !== 'automation'"
+      class="px-3 py-2 whitespace-nowrap transition-colors flex items-center gap-1.5">
+      <span>🔢</span> ID Auto
     </button>
-    <button (click)="activeSection = 'basic'"
-            [class.border-b-2]="activeSection === 'basic'"
-            [class.border-indigo-600]="activeSection === 'basic'"
-            [class.text-indigo-600]="activeSection === 'basic'"
-            class="px-3 py-2 text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-400">
-      🛠️ Basic
+    <button (click)="setSection('operations', 'basic')"
+      [class.border-b-2]="activeSection === 'operations'"
+      [class.border-primary-500]="activeSection === 'operations'"
+      [class.text-primary-400]="activeSection === 'operations'"
+      [class.text-slate-400]="activeSection !== 'operations'"
+      class="px-3 py-2 whitespace-nowrap transition-colors flex items-center gap-1.5">
+      <span>🛠️</span> Operations
     </button>
   </div>
 
-  <!-- Basic Settings Section -->
-  <div *ngIf="activeSection === 'basic'" class="space-y-4">
-    <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-4">
-      <div class="border-b border-slate-100 dark:border-slate-700 pb-2">
-        <h3 class="font-bold text-slate-800 dark:text-white text-sm flex items-center gap-2">
-          <span>🖼️</span> Student / Staff Images :
-        </h3>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Select storage method for student and staff profile images.</p>
-      </div>
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- 1. GENERAL SECTION -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div *ngIf="activeSection === 'general'" class="space-y-4">
+    <!-- Sub-page Pills -->
+    <div class="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px] font-bold">
+      <button (click)="setPage('overview')"
+        [class.bg-primary-600]="activePage === 'overview'"
+        [class.text-white]="activePage === 'overview'"
+        [class.bg-slate-800]="activePage !== 'overview'"
+        [class.text-slate-300]="activePage !== 'overview'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">Overview</button>
+      <button (click)="setPage('smtp')"
+        [class.bg-primary-600]="activePage === 'smtp'"
+        [class.text-white]="activePage === 'smtp'"
+        [class.bg-slate-800]="activePage !== 'smtp'"
+        [class.text-slate-300]="activePage !== 'smtp'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">📧 SMTP Server</button>
+      <button (click)="setPage('appearance')"
+        [class.bg-primary-600]="activePage === 'appearance'"
+        [class.text-white]="activePage === 'appearance'"
+        [class.bg-slate-800]="activePage !== 'appearance'"
+        [class.text-slate-300]="activePage !== 'appearance'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">🎨 Appearance</button>
+      <button (click)="setPage('notifications')"
+        [class.bg-primary-600]="activePage === 'notifications'"
+        [class.text-white]="activePage === 'notifications'"
+        [class.bg-slate-800]="activePage !== 'notifications'"
+        [class.text-slate-300]="activePage !== 'notifications'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">🔔 Alerts</button>
+    </div>
 
-      <div class="space-y-3">
-        <div (click)="basicSettings.studentStaffImageStorageType = 'UPLOAD'"
-             class="p-3.5 rounded-xl border-2 cursor-pointer transition-all"
-             [class]="basicSettings.studentStaffImageStorageType !== 'GDRIVE' ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-slate-700'">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-xs text-slate-800 dark:text-white">📁 "Upload File"</span>
-            <span class="text-xs">{{ basicSettings.studentStaffImageStorageType !== 'GDRIVE' ? '🔘' : '⚪' }}</span>
-          </div>
-          <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">(stores directly on your institute server storage)</p>
-        </div>
-
-        <div (click)="basicSettings.studentStaffImageStorageType = 'GDRIVE'"
-             class="p-3.5 rounded-xl border-2 cursor-pointer transition-all"
-             [class]="basicSettings.studentStaffImageStorageType === 'GDRIVE' ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-slate-700'">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-xs text-slate-800 dark:text-white">☁️ "Google Drive Link"</span>
-            <span class="text-xs">{{ basicSettings.studentStaffImageStorageType === 'GDRIVE' ? '🔘' : '⚪' }}</span>
-          </div>
-          <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">(paste any Google Drive link, and the app previews it directly inside the software)</p>
-        </div>
-      </div>
-
-      <!-- Study Material Section -->
-      <div class="border-b border-slate-100 dark:border-slate-700 pb-2 pt-2">
-        <h3 class="font-bold text-slate-800 dark:text-white text-sm flex items-center gap-2">
-          <span>📚</span> Study Material
-        </h3>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Student can download study materials :</p>
+    <!-- Overview Subpage -->
+    <div *ngIf="activePage === 'overview'" class="space-y-3">
+      <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl space-y-1">
+        <h3 class="font-black text-sm text-white">System Preference Hub</h3>
+        <p class="text-xs text-slate-400">Quickly jump to core institute settings:</p>
       </div>
 
       <div class="grid grid-cols-2 gap-3">
-        <div (click)="basicSettings.studentCanDownloadStudyMaterial = true"
-             class="p-3 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between"
-             [class]="basicSettings.studentCanDownloadStudyMaterial ? 'border-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20 font-bold text-emerald-700 dark:text-emerald-400' : 'border-slate-200 dark:border-slate-700'">
-          <span class="text-xs">Yes</span>
-          <span class="text-xs">{{ basicSettings.studentCanDownloadStudyMaterial ? '🔘' : '⚪' }}</span>
-        </div>
-        <div (click)="basicSettings.studentCanDownloadStudyMaterial = false"
-             class="p-3 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between"
-             [class]="!basicSettings.studentCanDownloadStudyMaterial ? 'border-rose-600 bg-rose-50/50 dark:bg-rose-950/20 font-bold text-rose-700 dark:text-rose-400' : 'border-slate-200 dark:border-slate-700'">
-          <span class="text-xs">No</span>
-          <span class="text-xs">{{ !basicSettings.studentCanDownloadStudyMaterial ? '🔘' : '⚪' }}</span>
+        <button (click)="setPage('smtp')" class="p-4 bg-slate-900 border border-slate-800 rounded-2xl text-left space-y-2 hover:border-emerald-500/50 transition-all active:scale-95">
+          <span class="text-2xl">📧</span>
+          <div>
+            <h4 class="text-xs font-black text-white">SMTP Mailer</h4>
+            <p class="text-[10px] text-slate-400">Email server & triggers</p>
+          </div>
+        </button>
+        <button (click)="setPage('appearance')" class="p-4 bg-slate-900 border border-slate-800 rounded-2xl text-left space-y-2 hover:border-rose-500/50 transition-all active:scale-95">
+          <span class="text-2xl">🎨</span>
+          <div>
+            <h4 class="text-xs font-black text-white">Appearance</h4>
+            <p class="text-[10px] text-slate-400">Colors & theme</p>
+          </div>
+        </button>
+        <button (click)="setSection('automation', 'student-id')" class="p-4 bg-slate-900 border border-slate-800 rounded-2xl text-left space-y-2 hover:border-blue-500/50 transition-all active:scale-95">
+          <span class="text-2xl">🧑‍🎓</span>
+          <div>
+            <h4 class="text-xs font-black text-white">ID Automation</h4>
+            <p class="text-[10px] text-slate-400">Prefixes & sequences</p>
+          </div>
+        </button>
+        <button (click)="setSection('operations', 'basic')" class="p-4 bg-slate-900 border border-slate-800 rounded-2xl text-left space-y-2 hover:border-amber-500/50 transition-all active:scale-95">
+          <span class="text-2xl">🛠️</span>
+          <div>
+            <h4 class="text-xs font-black text-white">Operations</h4>
+            <p class="text-[10px] text-slate-400">Core parameters</p>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- SMTP Subpage -->
+    <div *ngIf="activePage === 'smtp'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div>
+          <h3 class="font-black text-sm text-white flex items-center gap-2">
+            <span>📧</span> Outbound SMTP Configuration
+          </h3>
+          <p class="text-[11px] text-slate-400">Connect custom email server for automated notifications</p>
         </div>
       </div>
 
-      <button (click)="saveBasicSettings()" class="w-full py-2.5 bg-indigo-600 text-white font-bold text-sm rounded-xl active:scale-[0.98] transition-transform">
-        Save Basic Settings
-      </button>
-    </div>
-  </div>
+      <div class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+        <div>
+          <span class="text-xs font-bold text-white block">Enable SMTP Email Service</span>
+          <span class="text-[10px] text-slate-400">Toggle outbound email dispatching</span>
+        </div>
+        <input type="checkbox" [(ngModel)]="smtpSettings.enableSmtp" class="w-5 h-5 rounded text-primary-600">
+      </div>
 
-  <!-- General Settings Section -->
-  <div *ngIf="activeSection === 'general'" class="space-y-4">
-    <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-3">
-      <h3 class="font-bold text-slate-800 dark:text-white text-sm">Institute Name</h3>
-      <input type="text" [(ngModel)]="profile.name" placeholder="Institute Name" 
-             class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white">
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">SMTP Host</label>
+          <input type="text" [(ngModel)]="smtpSettings.host" placeholder="smtp.gmail.com"
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Port</label>
+            <input type="number" [(ngModel)]="smtpSettings.port" placeholder="587"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Encryption</label>
+            <select [ngModel]="smtpSettings.encryption" (ngModelChange)="setSmtpEncryption($event)"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none">
+              <option value="TLS">TLS</option>
+              <option value="SSL">SSL</option>
+              <option value="None">None</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Username / Email</label>
+          <input type="text" [(ngModel)]="smtpSettings.username" placeholder="notifications@yourdomain.com"
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Password / App Password</label>
+            <button type="button" (click)="showSmtpPassword = !showSmtpPassword" class="text-[10px] text-primary-400 font-bold">
+              {{ showSmtpPassword ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+          <input [type]="showSmtpPassword ? 'text' : 'password'" [(ngModel)]="smtpSettings.password" placeholder="••••••••••••"
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sender Email</label>
+            <input type="email" [(ngModel)]="smtpSettings.fromEmail" placeholder="noreply@domain.com"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sender Name</label>
+            <input type="text" [(ngModel)]="smtpSettings.fromName" placeholder="Elite Academy"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+          </div>
+        </div>
+      </div>
+
+      <!-- Triggers Checklist -->
+      <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Automated Email Triggers</label>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" [(ngModel)]="smtpSettings.sendAttendanceAlerts" class="rounded text-primary-600">
+            <span>Attendance Alerts</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" [(ngModel)]="smtpSettings.sendFeeReminders" class="rounded text-primary-600">
+            <span>Fee Reminders</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" [(ngModel)]="smtpSettings.sendFeeReceipts" class="rounded text-primary-600">
+            <span>Fee Receipts</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" [(ngModel)]="smtpSettings.sendExamResults" class="rounded text-primary-600">
+            <span>Exam Results</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button type="button" (click)="testSmtpConnection()" [disabled]="testingSmtp"
+          class="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold active:scale-95 transition-all">
+          {{ testingSmtp ? 'Testing...' : '⚡ Test Connection' }}
+        </button>
+        <button type="button" (click)="saveSmtpSettings()" [disabled]="savingSmtp"
+          class="flex-1 py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+          {{ savingSmtp ? 'Saving...' : 'Save SMTP' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Appearance Subpage -->
+    <div *ngIf="activePage === 'appearance'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <h3 class="font-black text-sm text-white">🎨 System Theme & Brand Accent</h3>
       
-      <h3 class="font-bold text-slate-800 dark:text-white text-sm mt-3">Phone</h3>
-      <input type="text" [(ngModel)]="profile.phone" placeholder="Phone" 
-             class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white">
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Preset Accent Color</label>
+        <div class="flex gap-3">
+          <button *ngFor="let c of colorPresets"
+            type="button"
+            (click)="selectTheme(c.hex)"
+            [style.backgroundColor]="c.hex"
+            [class.ring-4]="appearance.color === c.hex"
+            [class.ring-white/40]="appearance.color === c.hex"
+            class="w-10 h-10 rounded-xl transition-all shadow-md active:scale-90 flex items-center justify-center text-white font-bold text-sm">
+            <span *ngIf="appearance.color === c.hex">✓</span>
+          </button>
+        </div>
+      </div>
 
-      <button (click)="saveProfile()" class="w-full py-2.5 bg-indigo-600 text-white font-bold text-sm rounded-xl active:scale-[0.98] transition-transform">
-        Save Settings
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Custom Hex Code</label>
+        <div class="flex gap-2">
+          <input type="color" [(ngModel)]="appearance.color" (change)="selectTheme(appearance.color)" class="w-10 h-10 rounded-lg cursor-pointer bg-transparent border-0">
+          <input type="text" [(ngModel)]="appearance.color" (change)="selectTheme(appearance.color)" class="flex-1 p-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white font-mono">
+        </div>
+      </div>
+
+      <button type="button" (click)="saveAppearance()"
+        class="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        Save Appearance
+      </button>
+    </div>
+
+    <!-- Notifications Subpage -->
+    <div *ngIf="activePage === 'notifications'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <h3 class="font-black text-sm text-white">🔔 System Notifications & Alert Policy</h3>
+      <p class="text-xs text-slate-400">Configure global triggers and recipient parameters:</p>
+
+      <div class="space-y-2">
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <span class="text-xs font-bold text-white">Attendance Absence Alerts</span>
+          <input type="checkbox" [(ngModel)]="smtpSettings.sendAttendanceAlerts" class="rounded text-primary-600">
+        </label>
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <span class="text-xs font-bold text-white">Due Fee Reminders</span>
+          <input type="checkbox" [(ngModel)]="smtpSettings.sendFeeReminders" class="rounded text-primary-600">
+        </label>
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <span class="text-xs font-bold text-white">Payment Receipt Confirmations</span>
+          <input type="checkbox" [(ngModel)]="smtpSettings.sendFeeReceipts" class="rounded text-primary-600">
+        </label>
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <span class="text-xs font-bold text-white">Exam Scorecard Publications</span>
+          <input type="checkbox" [(ngModel)]="smtpSettings.sendExamResults" class="rounded text-primary-600">
+        </label>
+      </div>
+
+      <button type="button" (click)="saveSmtpSettings()"
+        class="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        Save Notification Preferences
       </button>
     </div>
   </div>
 
-  <!-- Profile Section -->
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- 2. PROFILE & CONTACT SECTION -->
+  <!-- ═══════════════════════════════════════════ -->
   <div *ngIf="activeSection === 'info'" class="space-y-4">
-    <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-3">
-      <h3 class="font-bold text-slate-800 dark:text-white text-sm">Registration ID</h3>
-      <input type="text" [(ngModel)]="profile.registrationId" placeholder="Reg ID" 
-             class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white">
+    <!-- Sub-page Pills -->
+    <div class="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px] font-bold">
+      <button (click)="setPage('institute-profile')"
+        [class.bg-primary-600]="activePage === 'institute-profile'"
+        [class.text-white]="activePage === 'institute-profile'"
+        [class.bg-slate-800]="activePage !== 'institute-profile'"
+        [class.text-slate-300]="activePage !== 'institute-profile'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">🏫 Institute Details</button>
+      <button (click)="setPage('contact')"
+        [class.bg-primary-600]="activePage === 'contact'"
+        [class.text-white]="activePage === 'contact'"
+        [class.bg-slate-800]="activePage !== 'contact'"
+        [class.text-slate-300]="activePage !== 'contact'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">📞 Contact Info</button>
+    </div>
 
-      <h3 class="font-bold text-slate-800 dark:text-white text-sm mt-3">Address</h3>
-      <textarea [(ngModel)]="profile.address" rows="3" placeholder="Address" 
-                class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white"></textarea>
+    <!-- Institute Profile Subpage -->
+    <div *ngIf="activePage === 'institute-profile'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <div class="flex items-center gap-4 p-3 bg-slate-950/60 rounded-2xl border border-slate-800">
+        <div class="w-16 h-16 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+          <img *ngIf="profile.logoPath" [src]="getImageUrl(profile.logoPath)" class="w-full h-full object-contain">
+          <span *ngIf="!profile.logoPath" class="text-2xl">🏛️</span>
+        </div>
+        <div class="flex-1 space-y-1.5">
+          <input type="file" id="logoInput" (change)="onLogoSelected($event)" accept="image/*" class="hidden">
+          <div class="flex gap-2">
+            <button type="button" (click)="triggerLogoUpload()" class="px-3 py-1.5 bg-primary-600 text-white rounded-lg text-xs font-bold active:scale-95">
+              Upload Logo
+            </button>
+            <button *ngIf="profile.logoPath" type="button" (click)="removeLogo()" class="px-2.5 py-1.5 bg-rose-500/20 text-rose-400 rounded-lg text-xs font-bold">
+              Remove
+            </button>
+          </div>
+          <p class="text-[9px] text-slate-400">PNG, JPG, SVG up to 2MB</p>
+        </div>
+      </div>
 
-      <button (click)="saveProfile()" class="w-full py-2.5 bg-indigo-600 text-white font-bold text-sm rounded-xl active:scale-[0.98] transition-transform">
-        Update Info
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Institute Name</label>
+          <input type="text" [(ngModel)]="profile.name" placeholder="Institute Name"
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Registration / Affiliation ID</label>
+          <input type="text" [(ngModel)]="profile.registrationId" placeholder="REG-2024-XXXX"
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Campus Physical Address</label>
+          <textarea [(ngModel)]="profile.address" rows="3" placeholder="Address, City, State..."
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500"></textarea>
+        </div>
+      </div>
+
+      <button type="button" (click)="saveProfile()"
+        class="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        Save Institute Profile
+      </button>
+    </div>
+
+    <!-- Contact Info Subpage -->
+    <div *ngIf="activePage === 'contact'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <h3 class="font-black text-sm text-white">📞 Public Contact Details</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Primary Email</label>
+          <input type="email" [(ngModel)]="profile.email" placeholder="contact@institute.com"
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Phone / Mobile</label>
+          <input type="text" [(ngModel)]="profile.phone" placeholder="+91 98765 43210"
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+        </div>
+      </div>
+
+      <button type="button" (click)="saveProfile()"
+        class="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        Save Contact Details
       </button>
     </div>
   </div>
 
-  <!-- ID Automation Section -->
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- 3. ID AUTOMATION SECTION -->
+  <!-- ═══════════════════════════════════════════ -->
   <div *ngIf="activeSection === 'automation'" class="space-y-4">
-    <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-3">
-      <h3 class="font-bold text-slate-800 dark:text-white text-sm">Student ID Prefix</h3>
-      <input type="text" [(ngModel)]="regSettings.prefix" placeholder="Prefix (e.g. STU)" 
-             class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white">
-      
-      <div class="flex justify-between items-center py-2">
-        <span class="text-xs text-slate-600 dark:text-slate-400 font-semibold">Mode</span>
-        <select [(ngModel)]="regSettings.mode" class="text-xs bg-slate-100 dark:bg-slate-700 p-2 rounded-lg font-bold">
-          <option value="auto">Automatic</option>
-          <option value="manual">Manual</option>
+    <!-- Sub-page Pills -->
+    <div class="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px] font-bold">
+      <button (click)="setPage('student-id')"
+        [class.bg-primary-600]="activePage === 'student-id'"
+        [class.text-white]="activePage === 'student-id'"
+        [class.bg-slate-800]="activePage !== 'student-id'"
+        [class.text-slate-300]="activePage !== 'student-id'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">🧑‍🎓 Student ID</button>
+      <button (click)="setPage('staff-id')"
+        [class.bg-primary-600]="activePage === 'staff-id'"
+        [class.text-white]="activePage === 'staff-id'"
+        [class.bg-slate-800]="activePage !== 'staff-id'"
+        [class.text-slate-300]="activePage !== 'staff-id'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">👔 Staff ID</button>
+      <button (click)="setPage('course-id')"
+        [class.bg-primary-600]="activePage === 'course-id'"
+        [class.text-white]="activePage === 'course-id'"
+        [class.bg-slate-800]="activePage !== 'course-id'"
+        [class.text-slate-300]="activePage !== 'course-id'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">📚 Course Code</button>
+    </div>
+
+    <!-- Student ID Automation -->
+    <div *ngIf="activePage === 'student-id'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-sm text-white">🧑‍🎓 Student Registration ID</h3>
+        <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-blue-500/20 text-blue-400">
+          Preview: {{ regPreview }}
+        </span>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Prefix</label>
+            <input type="text" [(ngModel)]="regSettings.prefix" (ngModelChange)="updatePreview('student')" placeholder="STU"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Suffix (Optional)</label>
+            <input type="text" [(ngModel)]="regSettings.suffix" (ngModelChange)="updatePreview('student')" placeholder="24"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Start From</label>
+            <input type="number" [(ngModel)]="regSettings.startFrom" (ngModelChange)="updatePreview('student')" min="1"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sequence Mode</label>
+            <select [(ngModel)]="regSettings.mode" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+              <option value="auto">Automatic</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" (click)="saveAutomationSettings('student')"
+        class="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        Save Student ID Format
+      </button>
+    </div>
+
+    <!-- Staff ID Automation -->
+    <div *ngIf="activePage === 'staff-id'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-sm text-white">👔 Staff / Employee ID</h3>
+        <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-400">
+          Preview: {{ staffPreview }}
+        </span>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Prefix</label>
+            <input type="text" [(ngModel)]="staffSettings.prefix" (ngModelChange)="updatePreview('staff')" placeholder="STF"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Suffix (Optional)</label>
+            <input type="text" [(ngModel)]="staffSettings.suffix" (ngModelChange)="updatePreview('staff')" placeholder=""
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Start From</label>
+            <input type="number" [(ngModel)]="staffSettings.startFrom" (ngModelChange)="updatePreview('staff')" min="1"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sequence Mode</label>
+            <select [(ngModel)]="staffSettings.mode" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+              <option value="auto">Automatic</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" (click)="saveAutomationSettings('staff')"
+        class="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        Save Staff ID Format
+      </button>
+    </div>
+
+    <!-- Course Code Automation -->
+    <div *ngIf="activePage === 'course-id'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-sm text-white">📚 Course / Subject Code</h3>
+        <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-violet-500/20 text-violet-400">
+          Preview: {{ coursePreview }}
+        </span>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Prefix</label>
+            <input type="text" [(ngModel)]="courseSettings.prefix" (ngModelChange)="updatePreview('course')" placeholder="CRS"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Suffix (Optional)</label>
+            <input type="text" [(ngModel)]="courseSettings.suffix" (ngModelChange)="updatePreview('course')" placeholder=""
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Start From</label>
+            <input type="number" [(ngModel)]="courseSettings.startFrom" (ngModelChange)="updatePreview('course')" min="1"
+              class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sequence Mode</label>
+            <select [(ngModel)]="courseSettings.mode" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+              <option value="auto">Automatic</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" (click)="saveAutomationSettings('course')"
+        class="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        Save Course Code Format
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- 4. OPERATIONS SECTION -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div *ngIf="activeSection === 'operations'" class="space-y-4">
+    <!-- Sub-page Pills -->
+    <div class="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px] font-bold">
+      <button (click)="setPage('basic')"
+        [class.bg-primary-600]="activePage === 'basic'"
+        [class.text-white]="activePage === 'basic'"
+        [class.bg-slate-800]="activePage !== 'basic'"
+        [class.text-slate-300]="activePage !== 'basic'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">🛠️ Basic</button>
+      <button (click)="setPage('custom-fields')"
+        [class.bg-primary-600]="activePage === 'custom-fields'"
+        [class.text-white]="activePage === 'custom-fields'"
+        [class.bg-slate-800]="activePage !== 'custom-fields'"
+        [class.text-slate-300]="activePage !== 'custom-fields'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">📝 Custom Fields</button>
+      <button (click)="setPage('advanced')"
+        [class.bg-primary-600]="activePage === 'advanced'"
+        [class.text-white]="activePage === 'advanced'"
+        [class.bg-slate-800]="activePage !== 'advanced'"
+        [class.text-slate-300]="activePage !== 'advanced'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">⚡ Advanced Toggles</button>
+      <button *ngIf="advancedSettings.enableMultipleBranches" (click)="setPage('branches')"
+        [class.bg-primary-600]="activePage === 'branches'"
+        [class.text-white]="activePage === 'branches'"
+        [class.bg-slate-800]="activePage !== 'branches'"
+        [class.text-slate-300]="activePage !== 'branches'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">🏢 Branches</button>
+      <button (click)="setPage('bulk-complete')"
+        [class.bg-primary-600]="activePage === 'bulk-complete'"
+        [class.text-white]="activePage === 'bulk-complete'"
+        [class.bg-slate-800]="activePage !== 'bulk-complete'"
+        [class.text-slate-300]="activePage !== 'bulk-complete'"
+        class="px-3 py-1.5 rounded-lg whitespace-nowrap transition-all">🎓 Bulk Complete</button>
+    </div>
+
+    <!-- Basic Operations Subpage -->
+    <div *ngIf="activePage === 'basic'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <!-- Image Storage Preference -->
+      <div class="space-y-2">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Student & Staff Photo Storage</label>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div (click)="basicSettings.studentStaffImageStorageType = 'UPLOAD'"
+            class="p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between"
+            [class]="basicSettings.studentStaffImageStorageType !== 'GDRIVE'
+              ? 'border-primary-500 bg-primary-950/40 ring-2 ring-primary-500/20 shadow-md shadow-primary-500/10'
+              : 'border-slate-800 bg-slate-900/60'">
+            <div class="flex items-center justify-between text-xs font-black text-white mb-1.5">
+              <span class="flex items-center gap-1.5"><span>📁</span> Upload</span>
+              <span *ngIf="basicSettings.studentStaffImageStorageType !== 'GDRIVE'"
+                class="px-1.5 py-0.5 rounded-full bg-primary-600 text-white text-[9px] font-extrabold uppercase">✓ Selected</span>
+            </div>
+            <p class="text-[10px] text-slate-400 font-medium">Server local storage</p>
+          </div>
+
+          <div (click)="basicSettings.studentStaffImageStorageType = 'GDRIVE'"
+            class="p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between"
+            [class]="basicSettings.studentStaffImageStorageType === 'GDRIVE'
+              ? 'border-blue-500 bg-blue-950/40 ring-2 ring-blue-500/20 shadow-md shadow-blue-500/10'
+              : 'border-slate-800 bg-slate-900/60'">
+            <div class="flex items-center justify-between text-xs font-black text-white mb-1.5">
+              <span class="flex items-center gap-1.5"><span>☁️</span> G-Drive</span>
+              <span *ngIf="basicSettings.studentStaffImageStorageType === 'GDRIVE'"
+                class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-extrabold uppercase">✓ Selected</span>
+            </div>
+            <p class="text-[10px] text-slate-400 font-medium">Drive link previews</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Schedule Limiting -->
+      <div class="space-y-2">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Class Schedule Date Restrictions</label>
+        <div class="space-y-2">
+          <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+            <span class="text-xs font-bold text-white">Allow scheduling on past dates</span>
+            <input type="checkbox" [(ngModel)]="basicSettings.allowSchedulePastDates" class="rounded text-primary-600">
+          </label>
+          <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+            <span class="text-xs font-bold text-white">Allow scheduling on future dates</span>
+            <input type="checkbox" [(ngModel)]="basicSettings.allowScheduleFutureDates" class="rounded text-primary-600">
+          </label>
+        </div>
+      </div>
+
+      <!-- Login Settings -->
+      <div class="space-y-2 pt-2">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Login Settings</label>
+        <div class="space-y-2">
+          <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+            <div class="pr-3">
+              <span class="text-xs font-bold text-white block">Students can login using their Student ID as username and Date of Birth (YYYY-MM-DD) as Password</span>
+              <span class="text-[10px] text-slate-400">Default: Disabled</span>
+            </div>
+            <input type="checkbox" [(ngModel)]="basicSettings.allowStudentLogin" class="rounded text-primary-600 shrink-0">
+          </label>
+          <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+            <div class="pr-3">
+              <span class="text-xs font-bold text-white block">Staffs can login using their Staff ID as username and Mobile Number as Password</span>
+              <span class="text-[10px] text-slate-400">Default: Enabled</span>
+            </div>
+            <input type="checkbox" [(ngModel)]="basicSettings.allowStaffLogin" class="rounded text-primary-600 shrink-0">
+          </label>
+        </div>
+      </div>
+
+      <!-- Study Material Download -->
+      <div class="space-y-2">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Student Study Material Download Policy</label>
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <span class="text-xs font-bold text-white">Students can download study material files</span>
+          <input type="checkbox" [(ngModel)]="basicSettings.studentCanDownloadStudyMaterial" class="rounded text-primary-600">
+        </label>
+      </div>
+
+      <!-- Staff Attendance -->
+      <div class="space-y-3 pt-2">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Staff Attendance Thresholds</label>
+        
+        <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-white mb-1">1. Min working hours for half day present</label>
+            <div class="relative">
+              <input type="number" step="0.5" min="0" max="24"
+                [(ngModel)]="basicSettings.staffAttendanceHalfDayHours"
+                class="w-full px-3 py-2.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white font-bold pr-16"
+                placeholder="4">
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 uppercase">Hours</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-white mb-1">2. Min hours for full day present</label>
+            <div class="relative">
+              <input type="number" step="0.5" min="0" max="24"
+                [(ngModel)]="basicSettings.staffAttendanceFullDayHours"
+                class="w-full px-3 py-2.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white font-bold pr-16"
+                placeholder="8">
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 uppercase">Hours</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" (click)="saveBasicSettings()" [disabled]="savingBasicSettings"
+        class="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        {{ savingBasicSettings ? 'Saving...' : 'Save Basic Settings' }}
+      </button>
+    </div>
+
+    <!-- Custom Fields Subpage -->
+    <div *ngIf="activePage === 'custom-fields'" class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-sm text-white">📝 Dynamic Custom Fields</h3>
+        <button (click)="openCustomFieldModal()"
+          class="px-3 py-1.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all">
+          + Add Field
+        </button>
+      </div>
+
+      <div class="space-y-2.5">
+        <div *ngFor="let loc of locations" class="bg-slate-900 rounded-2xl border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+            <span class="text-xs font-bold text-primary-400">{{ loc.name }}</span>
+            <span class="text-[10px] text-slate-400">{{ getFieldsByLocation(loc.id).length }} fields</span>
+          </div>
+
+          <div *ngIf="getFieldsByLocation(loc.id).length === 0" class="text-[11px] text-slate-400 italic py-1">
+            No custom fields configured.
+          </div>
+
+          <div *ngFor="let f of getFieldsByLocation(loc.id)" class="flex items-center justify-between p-2.5 bg-slate-950/60 rounded-xl border border-slate-800/80">
+            <div>
+              <p class="text-xs font-bold text-white">{{ f.field_label || f.label }}</p>
+              <p class="text-[10px] text-slate-400 uppercase tracking-wider">{{ f.field_type }} • {{ f.is_required ? 'Required' : 'Optional' }}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button (click)="openCustomFieldModal(f)" class="text-xs text-primary-400 hover:text-primary-300 font-bold">✎</button>
+              <button (click)="deleteCustomField(f.id)" class="text-xs text-rose-400 hover:text-rose-300 font-bold">✕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Advanced Toggles Subpage -->
+    <div *ngIf="activePage === 'advanced'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <h3 class="font-black text-sm text-white">⚡ System Modules & Feature Flags</h3>
+      <p class="text-xs text-slate-400">Toggle LearnNexa core subsystems:</p>
+
+      <div class="space-y-2">
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <div>
+            <span class="text-xs font-bold text-white block">🏢 Multiple Branches</span>
+            <span class="text-[10px] text-slate-400">Enable multi-branch campus management</span>
+          </div>
+          <input type="checkbox" [(ngModel)]="advancedSettings.enableMultipleBranches" class="rounded text-primary-600">
+        </label>
+
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <div>
+            <span class="text-xs font-bold text-white block">📝 Examination System</span>
+            <span class="text-[10px] text-slate-400">Online tests, question bank & auto evaluation</span>
+          </div>
+          <input type="checkbox" [(ngModel)]="advancedSettings.enableExams" class="rounded text-primary-600">
+        </label>
+
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <div>
+            <span class="text-xs font-bold text-white block">📚 Study Material Vault</span>
+            <span class="text-[10px] text-slate-400">Notes, PDFs, video links & share permissions</span>
+          </div>
+          <input type="checkbox" [(ngModel)]="advancedSettings.enableStudyMaterial" class="rounded text-primary-600">
+        </label>
+
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <div>
+            <span class="text-xs font-bold text-white block">💳 Expenses Management</span>
+            <span class="text-[10px] text-slate-400">Track operating expenses & vouchers</span>
+          </div>
+          <input type="checkbox" [(ngModel)]="advancedSettings.enableExpenses" class="rounded text-primary-600">
+        </label>
+
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <div>
+            <span class="text-xs font-bold text-white block">🎓 Degree Programs & Builder</span>
+            <span class="text-[10px] text-slate-400">Multi-semester programs and prerequisite flows</span>
+          </div>
+          <input type="checkbox" [(ngModel)]="advancedSettings.enablePrograms" class="rounded text-primary-600">
+        </label>
+
+        <label class="flex items-center justify-between p-3 bg-slate-950/60 rounded-xl border border-slate-800 cursor-pointer">
+          <div>
+            <span class="text-xs font-bold text-white block">👔 Admin as Staff</span>
+            <span class="text-[10px] text-slate-400">Allow admin to be assigned classes & schedules</span>
+          </div>
+          <input type="checkbox" [(ngModel)]="advancedSettings.adminAsStaff" class="rounded text-primary-600">
+        </label>
+      </div>
+
+      <button type="button" (click)="saveAdvancedSettings()"
+        class="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        Save Advanced Toggles
+      </button>
+    </div>
+
+    <!-- Branches Subpage -->
+    <div *ngIf="activePage === 'branches'" class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-sm text-white">🏢 Campus Branches</h3>
+        <button (click)="openBranchModal()"
+          class="px-3 py-1.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all">
+          + Add Branch
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div *ngFor="let b of branches" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3">
+          <div class="flex items-start justify-between">
+            <div>
+              <div class="flex items-center gap-2">
+                <h4 class="text-sm font-black text-white">{{ b.name }}</h4>
+                <span *ngIf="b.isMain" class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-primary-500/20 text-primary-400">
+                  Primary
+                </span>
+              </div>
+              <p class="text-xs text-slate-400">Code: <span class="font-mono text-white">{{ b.code }}</span></p>
+            </div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase"
+              [class.bg-emerald-500/20]="b.status === 'active'"
+              [class.text-emerald-400]="b.status === 'active'"
+              [class.bg-slate-800]="b.status !== 'active'"
+              [class.text-slate-400]="b.status !== 'active'">
+              {{ b.status }}
+            </span>
+          </div>
+
+          <p *ngIf="b.address" class="text-xs text-slate-300">📍 {{ b.address }}, {{ b.city }}</p>
+          <div class="flex gap-4 text-xs text-slate-400">
+            <span *ngIf="b.phone">📞 {{ b.phone }}</span>
+            <span *ngIf="b.email">📧 {{ b.email }}</span>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+            <button *ngIf="!b.isMain" (click)="setMainBranch(b.id)" class="px-2.5 py-1 bg-slate-800 text-primary-400 rounded-lg text-xs font-bold">
+              Set Primary
+            </button>
+            <button (click)="openBranchModal(b)" class="px-2.5 py-1 bg-slate-800 text-slate-200 rounded-lg text-xs font-bold">
+              Edit
+            </button>
+            <button *ngIf="!b.isMain" (click)="deleteBranch(b.id)" class="px-2.5 py-1 bg-rose-500/20 text-rose-400 rounded-lg text-xs font-bold">
+              Delete
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bulk Complete Subpage -->
+    <div *ngIf="activePage === 'bulk-complete'" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-4">
+      <h3 class="font-black text-sm text-white">🎓 Bulk Student Course Completion</h3>
+      <p class="text-xs text-slate-400">Mark an entire registration number range as completed:</p>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Start Reg ID</label>
+          <input type="text" [(ngModel)]="bulkComplete.regStart" placeholder="STU-001"
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">End Reg ID</label>
+          <input type="text" [(ngModel)]="bulkComplete.regEnd" placeholder="STU-050"
+            class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+      </div>
+
+      <button type="button" (click)="onBulkComplete()"
+        class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all">
+        Execute Bulk Completion
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODAL: ADD / EDIT CUSTOM FIELD -->
+  <!-- ═══════════════════════════════════════════ -->
+  <app-modal [isOpen]="isCustomFieldModalOpen" (closeModal)="isCustomFieldModalOpen = false" [title]="editingField ? 'Edit Custom Field' : 'Add Custom Field'">
+    <div class="space-y-4 p-2 text-slate-200">
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Attach to Module Location</label>
+        <select [(ngModel)]="newField.location" class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+          <option *ngFor="let loc of visibleLocations" [value]="loc.id">{{ loc.name }}</option>
         </select>
       </div>
 
-      <button (click)="saveAutomationSettings('student')" class="w-full py-2.5 bg-indigo-600 text-white font-bold text-sm rounded-xl active:scale-[0.98] transition-transform">
-        Save ID Settings
-      </button>
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Field Display Label</label>
+        <input type="text" [(ngModel)]="newField.field_label" placeholder="e.g. Blood Group, Aadhaar Number"
+          class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Input Type</label>
+          <select [(ngModel)]="newField.field_type" class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+            <option value="text">Text Input</option>
+            <option value="number">Number</option>
+            <option value="date">Date Picker</option>
+            <option value="dropdown">Dropdown Select</option>
+            <option value="textarea">Multi-line Text</option>
+          </select>
+        </div>
+
+        <div class="flex items-center pt-5">
+          <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-white">
+            <input type="checkbox" [(ngModel)]="newField.is_required" class="rounded text-primary-600">
+            <span>Mandatory Field</span>
+          </label>
+        </div>
+      </div>
+
+      <div *ngIf="newField.field_type === 'dropdown'">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Options (Comma separated)</label>
+        <input type="text" [(ngModel)]="newField.options" placeholder="A+, A-, B+, B-, O+, O-"
+          class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button type="button" (click)="isCustomFieldModalOpen = false" class="flex-1 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">
+          Cancel
+        </button>
+        <button type="button" (click)="saveCustomField()" class="flex-1 py-2.5 bg-primary-600 text-white rounded-xl text-xs font-bold">
+          {{ editingField ? 'Update Field' : 'Save Field' }}
+        </button>
+      </div>
     </div>
-  </div>
+  </app-modal>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODAL: ADD / EDIT BRANCH -->
+  <!-- ═══════════════════════════════════════════ -->
+  <app-modal [isOpen]="isBranchModalOpen" (closeModal)="isBranchModalOpen = false" [title]="editingBranch ? 'Edit Branch' : 'Add Branch'">
+    <div class="space-y-3 p-2 text-slate-200">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Branch Name</label>
+          <input type="text" [(ngModel)]="newBranch.name" placeholder="City Campus"
+            class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Code</label>
+          <input type="text" [(ngModel)]="newBranch.code" placeholder="BR-01"
+            class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white uppercase font-mono">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Address</label>
+        <textarea [(ngModel)]="newBranch.address" rows="2" placeholder="Street Address"
+          class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white"></textarea>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">City</label>
+          <input type="text" [(ngModel)]="newBranch.city" placeholder="City"
+            class="w-full p-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">State</label>
+          <input type="text" [(ngModel)]="newBranch.state" placeholder="State"
+            class="w-full p-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Pincode</label>
+          <input type="text" [(ngModel)]="newBranch.pincode" placeholder="600001"
+            class="w-full p-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Phone</label>
+          <input type="text" [(ngModel)]="newBranch.phone" placeholder="+91 99999..."
+            class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Email</label>
+          <input type="email" [(ngModel)]="newBranch.email" placeholder="branch@domain.com"
+            class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4 py-1">
+        <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-white">
+          <input type="checkbox" [(ngModel)]="newBranch.isMain" class="rounded text-primary-600">
+          <span>Primary / Main Branch</span>
+        </label>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button type="button" (click)="isBranchModalOpen = false" class="flex-1 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">
+          Cancel
+        </button>
+        <button type="button" (click)="saveBranch()" class="flex-1 py-2.5 bg-primary-600 text-white rounded-xl text-xs font-bold">
+          {{ editingBranch ? 'Update Branch' : 'Create Branch' }}
+        </button>
+      </div>
+    </div>
+  </app-modal>
+
 </div>

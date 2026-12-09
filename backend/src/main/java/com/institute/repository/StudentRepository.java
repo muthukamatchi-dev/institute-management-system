@@ -39,10 +39,10 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
            "(SELECT sb.student_id FROM student_batches sb JOIN batches b ON sb.batch_id = b.id WHERE b.instructor = :instructorId)", nativeQuery = true)
     List<Student> findByInstructor(@Param("instructorId") String instructorId);
 
-    @Query(value = "SELECT DATE_FORMAT(joining_date, '%b') as month, COUNT(*) as count " +
-                   "FROM students WHERE joining_date BETWEEN :startDate AND :endDate " +
+    @Query(value = "SELECT DATE_FORMAT(joining_date, '%b %Y') as month, COUNT(*) as count " +
+                   "FROM students WHERE (joining_date BETWEEN :startDate AND :endDate OR :startDate IS NULL) " +
                    "AND (tenant_id = :tenantId OR 'SYSTEM' = :tenantId) " +
-                   "GROUP BY DATE_FORMAT(joining_date, '%Y-%m') " +
-                   "ORDER BY joining_date ASC", nativeQuery = true)
+                   "GROUP BY DATE_FORMAT(joining_date, '%b %Y'), DATE_FORMAT(joining_date, '%Y-%m') " +
+                   "ORDER BY DATE_FORMAT(joining_date, '%Y-%m') ASC", nativeQuery = true)
     List<Object[]> getMonthlyEnrollmentTrends(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("tenantId") String tenantId);
 }

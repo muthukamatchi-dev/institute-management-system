@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
 @Builder
 @EntityListeners(BranchEntityListener.class)
 @Filters({
-    @Filter(name = "branchFilter", condition = "(branch_id = :branchId OR branch_id IS NULL)"),
+    @Filter(name = "studentBranchFilter", condition = "(branch_id = :branchId OR branch_id IS NULL)"),
     @Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 })
 public class StudentCourse {

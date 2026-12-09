@@ -1,43 +1,322 @@
 <!-- Mobile Study Material Template -->
-<div class="m-study-material p-3 pb-24 space-y-4">
-  <div class="flex items-center justify-between">
+<div class="m-study-material p-4 pb-28 space-y-4 bg-slate-950 min-h-screen text-slate-100">
+
+  <!-- Header -->
+  <div class="flex items-center justify-between pb-2 border-b border-slate-800">
     <div>
-      <h2 class="text-xl font-bold text-slate-800 dark:text-white">Study Material</h2>
-      <p class="text-xs text-slate-500">Documents, notes & assignments</p>
+      <h1 class="text-xl font-black text-white tracking-tight">Study Material</h1>
+      <p class="text-[11px] text-slate-400">Vault & course resource distribution</p>
     </div>
-    <button (click)="openAddModal()" class="px-3.5 py-2 bg-indigo-600 text-white rounded-xl font-bold text-xs shadow-md">
-      + Upload
+    <button (click)="openAddModal()"
+      class="px-3.5 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg active:scale-95 transition-all flex items-center gap-1.5">
+      <span>➕</span> Create
     </button>
   </div>
 
-  <!-- Search -->
-  <input type="text" [(ngModel)]="materialSearchTerm" placeholder="Search materials..." 
-         class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-800 dark:text-white shadow-sm">
-
-  <!-- List Cards -->
-  <div class="space-y-3">
-    <div *ngFor="let item of filteredMaterials" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-2">
-      <div class="flex items-start gap-3">
-        <span class="text-3xl">📄</span>
-        <div class="flex-1 min-w-0">
-          <h3 class="font-bold text-slate-800 dark:text-white text-sm truncate">{{ item.title }}</h3>
-          <p class="text-xs text-slate-500 line-clamp-1">{{ item.description || 'No description' }}</p>
-          <div class="flex gap-2 text-[10px] text-slate-400 mt-1">
-            <span>Course: {{ item.courseName || 'All' }}</span>
-          </div>
-        </div>
-      </div>
-      <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/50 justify-end">
-        <button (click)="viewMaterial(item)" class="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg text-xs font-bold">
-          👀 Preview
-        </button>
-        <button (click)="deleteMaterial(item.id)" class="px-3 py-1.5 bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg text-xs font-bold">
-          Delete
-        </button>
-      </div>
-    </div>
-    <div *ngIf="filteredMaterials.length === 0" class="text-center py-6 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl">
-      No study materials found.
+  <!-- Course Selector Chips (Horizontal Scrollable) -->
+  <div class="space-y-1">
+    <span class="text-[9px] font-black uppercase tracking-widest text-slate-400">Select Course:</span>
+    <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <button *ngFor="let course of courses" (click)="selectCourse(course)"
+        [class.bg-primary-600]="selectedCourse?.id === course.id" [class.text-white]="selectedCourse?.id === course.id"
+        [class.border-primary-500]="selectedCourse?.id === course.id"
+        [class.bg-slate-900]="selectedCourse?.id !== course.id"
+        [class.text-slate-300]="selectedCourse?.id !== course.id"
+        [class.border-slate-800]="selectedCourse?.id !== course.id"
+        class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition-all active:scale-95">
+        {{ course.name }}
+      </button>
     </div>
   </div>
+
+  <!-- Search & Subject Filter Bar -->
+  <div class="space-y-2">
+    <!-- Search Input -->
+    <div class="relative">
+      <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+      <input type="text" [(ngModel)]="materialSearchTerm"
+        placeholder="Search materials in {{ selectedCourse?.name }}..."
+        class="w-full pl-9 pr-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+    </div>
+
+    <!-- Subject Dropdown Filter (For Standard Courses) -->
+    <div *ngIf="isCourseStandard(selectedCourse)">
+      <select [(ngModel)]="selectedSubject"
+        class="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-white outline-none">
+        <option value="">All Subjects</option>
+        <option *ngFor="let sub of parseCourseSubjects(selectedCourse?.subjects)" [value]="sub.name">{{ sub.name }}
+        </option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Material Cards Feed -->
+  <div class="space-y-3">
+    <div *ngFor="let m of filteredMaterials"
+      class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 shadow-md">
+
+      <!-- Top info -->
+      <div class="flex items-start gap-3">
+        <div
+          class="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700/80 flex items-center justify-center text-2xl shrink-0">
+          {{ getFileIcon(m.fileType) }}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-black text-white truncate">{{ m.title }}</h3>
+            <span *ngIf="m.subject"
+              class="px-2 py-0.5 rounded text-[9px] font-black uppercase bg-primary-500/20 text-primary-400 shrink-0">
+              {{ m.subject }}
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 line-clamp-2 mt-0.5">{{ m.description || 'No description provided.' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Sharing Status Badge -->
+      <div class="flex items-center gap-2 pt-1 border-t border-slate-800/80">
+        <span *ngIf="m.targetType === 'none' || (!m.batch_target_ids?.length && !m.student_target_ids?.length)"
+          class="px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full text-[9px] font-black uppercase">
+          ⚠️ Not Shared
+        </span>
+        <span *ngIf="m.targetType === 'all'"
+          class="px-2 py-0.5 bg-blue-500/20 text-blue-400 rounded-full text-[9px] font-black uppercase">
+          🌍 Shared with All
+        </span>
+        <span *ngIf="m.targetType === 'batch'"
+          class="px-2 py-0.5 bg-indigo-500/20 text-indigo-400 rounded-full text-[9px] font-black uppercase">
+          👥 {{ m.batch_target_ids?.length }} Batches
+        </span>
+        <span *ngIf="m.targetType === 'student'"
+          class="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded-full text-[9px] font-black uppercase">
+          👤 {{ m.student_target_ids?.length }} Students
+        </span>
+        <span *ngIf="m.targetType === 'mixed'"
+          class="px-2 py-0.5 bg-purple-500/20 text-purple-400 rounded-full text-[9px] font-black uppercase">
+          🔗 Mixed ({{ ((m.batch_target_ids?.length || 0) + (m.student_target_ids?.length || 0)) }})
+        </span>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex gap-2 pt-2">
+        <button (click)="viewMaterial(m)"
+          class="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold active:scale-95 transition-all flex items-center justify-center gap-1.5">
+          <span>👀</span> Preview
+        </button>
+        <button (click)="openShareModal(m)"
+          class="flex-1 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all flex items-center justify-center gap-1.5">
+          <span>🔗</span> Share
+        </button>
+        <button (click)="deleteMaterial(m.id)"
+          class="px-3 py-2 bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 rounded-xl text-xs font-bold active:scale-95 transition-all">
+          🗑️
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="filteredMaterials.length === 0"
+      class="text-center py-12 bg-slate-900 rounded-3xl border border-slate-800 space-y-2">
+      <div class="text-4xl">🏝️</div>
+      <h3 class="text-sm font-bold text-white">Empty Course Shelf</h3>
+      <p class="text-xs text-slate-400 max-w-xs mx-auto">No study materials found for this course. Tap "+ Create" above
+        to add one.</p>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODAL: CREATE STUDY MATERIAL -->
+  <!-- ═══════════════════════════════════════════ -->
+  <app-modal [isOpen]="isAddModalOpen" (closeModal)="isAddModalOpen = false" title="Create Study Material">
+    <div class="space-y-4 p-2 text-slate-200">
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Material Title</label>
+        <input type="text" [(ngModel)]="newMaterial.title" placeholder="e.g., Chapter 1 Notes (PDF)"
+          class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500 font-bold">
+      </div>
+
+      <!-- Subject Selection (Standard Courses) -->
+      <div *ngIf="isCourseStandard(selectedCourse)">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Subject</label>
+        <select [(ngModel)]="newMaterial.subject"
+          class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white outline-none">
+          <option value="">Select Subject</option>
+          <option *ngFor="let sub of parseCourseSubjects(selectedCourse?.subjects)" [value]="sub.name">{{ sub.name }}
+          </option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Description /
+          Instructions</label>
+        <textarea [(ngModel)]="newMaterial.description" rows="3" placeholder="What does this material cover?"
+          class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500"></textarea>
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Google Drive
+          Link</label>
+        <input type="text" [(ngModel)]="newMaterial.file_url" placeholder="https://drive.google.com/file/d/..."
+          class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500 font-mono">
+        <p class="text-[10px] text-slate-400 mt-1">Paste any shared Google Drive file link for in-app preview.</p>
+      </div>
+
+      <!-- Live Preview -->
+      <div *ngIf="newMaterial.file_url" class="p-3 bg-slate-900 rounded-xl border border-slate-800 space-y-2">
+        <span class="text-[10px] font-bold text-emerald-400 block">✓ Live Document Preview:</span>
+        <div class="w-full h-44 rounded-lg overflow-hidden border border-slate-800 bg-slate-950">
+          <iframe [src]="newMaterial.file_url | gdriveEmbed" class="w-full h-full border-0" allowfullscreen></iframe>
+        </div>
+      </div>
+
+      <!-- Custom Fields Renderer -->
+      <div class="pt-2 border-t border-slate-800">
+        <app-custom-fields-renderer location="study_material" [entityId]="newMaterial.id"></app-custom-fields-renderer>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button type="button" (click)="isAddModalOpen = false"
+          class="flex-1 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">
+          Cancel
+        </button>
+        <button type="button" (click)="saveMaterial()"
+          [disabled]="isUploading || !newMaterial.title || !newMaterial.file_url"
+          class="flex-1 py-2.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all">
+          {{ isUploading ? 'Saving...' : 'Save & Share' }}
+        </button>
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODAL: ALLOCATE / SHARE STUDY MATERIAL -->
+  <!-- ═══════════════════════════════════════════ -->
+  <app-modal [isOpen]="isShareModalOpen" (closeModal)="isShareModalOpen = false" title="Allocate Study Material">
+    <div class="space-y-4 p-2 text-slate-200" *ngIf="sharingMaterial">
+      <!-- Resource Info -->
+      <div class="flex items-center gap-3 p-3 bg-slate-900 rounded-xl border border-slate-800">
+        <div class="w-10 h-10 rounded-lg bg-slate-800 flex items-center justify-center text-xl">
+          {{ getFileIcon(sharingMaterial.fileType) }}
+        </div>
+        <div class="min-w-0 flex-1">
+          <h4 class="text-xs font-black text-white truncate">{{ sharingMaterial.title }}</h4>
+          <p class="text-[10px] text-slate-400">{{ selectedCourse?.name }}</p>
+        </div>
+      </div>
+
+      <!-- Assign Tab Switcher -->
+      <div class="flex gap-2">
+        <button (click)="switchAssignTab('unassigned')" [class.bg-primary-600]="assignTab === 'unassigned'"
+          [class.text-white]="assignTab === 'unassigned'" [class.bg-slate-900]="assignTab !== 'unassigned'"
+          [class.text-slate-400]="assignTab !== 'unassigned'"
+          class="flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border border-slate-800">
+          Unassigned {{ shareTargetType === 'batch' ? 'Batches' : 'Students' }}
+        </button>
+        <button (click)="switchAssignTab('assigned')" [class.bg-primary-600]="assignTab === 'assigned'"
+          [class.text-white]="assignTab === 'assigned'" [class.bg-slate-900]="assignTab !== 'assigned'"
+          [class.text-slate-400]="assignTab !== 'assigned'"
+          class="flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border border-slate-800">
+          Assigned History
+        </button>
+      </div>
+
+      <!-- Target Type Selector -->
+      <div class="flex gap-2">
+        <button (click)="onShareTargetTypeChange('batch')" [class.bg-slate-800]="shareTargetType === 'batch'"
+          [class.text-primary-400]="shareTargetType === 'batch'"
+          [class.border-primary-500]="shareTargetType === 'batch'"
+          class="flex-1 py-2 rounded-xl text-xs font-bold border border-slate-800">
+          👥 Batches
+        </button>
+        <button (click)="onShareTargetTypeChange('one-one')" [class.bg-slate-800]="shareTargetType === 'one-one'"
+          [class.text-primary-400]="shareTargetType === 'one-one'"
+          [class.border-primary-500]="shareTargetType === 'one-one'"
+          class="flex-1 py-2 rounded-xl text-xs font-bold border border-slate-800">
+          👤 One:One Students
+        </button>
+      </div>
+
+      <!-- Search Input -->
+      <input type="text" [(ngModel)]="studentSearchQuery" placeholder="Filter by name..."
+        class="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none">
+
+      <!-- Options List -->
+      <div class="max-h-52 overflow-y-auto space-y-2 pr-1">
+        <div *ngFor="let opt of getShareOptions()"
+          (click)="assignTab === 'unassigned' ? toggleTargetSelection(opt.id) : null"
+          [class.border-primary-500]="selectedTargetIds.includes(opt.id) && assignTab === 'unassigned'"
+          [class.bg-primary-950/20]="selectedTargetIds.includes(opt.id) && assignTab === 'unassigned'"
+          class="p-3 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-between cursor-pointer">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-white truncate">{{ opt.name || opt.batchName }}</p>
+            <p class="text-[10px] text-slate-400">{{ opt.regNumber ? opt.regNumber + ' • ' : '' }}{{ opt.courseName ||
+              selectedCourse?.name }}</p>
+          </div>
+
+          <div *ngIf="assignTab === 'unassigned'"
+            class="w-5 h-5 rounded-full border border-slate-700 flex items-center justify-center shrink-0"
+            [class.bg-primary-500]="selectedTargetIds.includes(opt.id)">
+            <span *ngIf="selectedTargetIds.includes(opt.id)" class="text-white text-[10px] font-bold">✓</span>
+          </div>
+
+          <div *ngIf="assignTab === 'assigned'">
+            <button (click)="revokeAccess(opt.id)"
+              class="px-2.5 py-1 bg-rose-500/20 text-rose-400 text-[10px] font-bold rounded-lg">
+              Revoke
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="getShareOptions().length === 0" class="text-center py-6 text-xs text-slate-400">
+          No matching {{ assignTab }} items found.
+        </div>
+      </div>
+
+      <div *ngIf="assignTab === 'unassigned'" class="text-center text-[10px] font-bold text-slate-400">
+        Ready to assign to {{ selectedTargetIds.length }} recipients
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button type="button" (click)="isShareModalOpen = false"
+          class="flex-1 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">
+          Close
+        </button>
+        <button *ngIf="assignTab === 'unassigned'" (click)="confirmShare()" [disabled]="selectedTargetIds.length === 0"
+          class="flex-1 py-2.5 bg-primary-600 hover:bg-primary-500 disabled:opacity-40 text-white rounded-xl text-xs font-bold active:scale-95 transition-all">
+          Finalize Share
+        </button>
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODAL: VIEW / PREVIEW MATERIAL -->
+  <!-- ═══════════════════════════════════════════ -->
+  <app-modal [isOpen]="isViewModalOpen" (closeModal)="isViewModalOpen = false" title="Material Preview">
+    <div class="space-y-4 p-2 text-slate-200" *ngIf="sharingMaterial">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div>
+          <h3 class="text-sm font-black text-white truncate">{{ sharingMaterial.title }}</h3>
+          <p class="text-[10px] text-slate-400">{{ sharingMaterial.courseName }} • {{ sharingMaterial.uploadedAt |
+            date:'dd MMM yyyy' }}</p>
+        </div>
+        <button (click)="openFile(sharingMaterial.fileUrl)"
+          class="px-3 py-1.5 bg-primary-600 text-white rounded-lg text-xs font-bold active:scale-95">
+          ↗ Open Drive
+        </button>
+      </div>
+
+      <p *ngIf="sharingMaterial.description"
+        class="text-xs text-slate-300 bg-slate-900 p-3 rounded-xl border border-slate-800">
+        {{ sharingMaterial.description }}
+      </p>
+
+      <!-- Embedded Iframe -->
+      <div class="w-full h-80 rounded-2xl overflow-hidden border border-slate-800 bg-slate-950">
+        <iframe [src]="sharingMaterial.fileUrl | gdriveEmbed" class="w-full h-full border-0" allowfullscreen></iframe>
+      </div>
+    </div>
+  </app-modal>
+
 </div>

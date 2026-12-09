@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { inject } from '@angular/core';
 import { DeviceService } from './services/device.service';
-import { authGuard, authChildGuard, guestGuard } from './core/guards/auth.guard';
+import { authGuard, authChildGuard, guestGuard, adminGuard } from './core/guards/auth.guard';
 
 /**
  * Device-aware route loader helper.
@@ -164,6 +164,7 @@ export const routes: Routes = [
       },
       {
         path: 'settings',
+        canActivate: [adminGuard],
         loadComponent: deviceRoute(
           () => import('./features/settings/settings.component'),
           () => import('./features/settings/settings-mobile.component')

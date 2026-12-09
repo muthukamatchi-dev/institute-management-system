@@ -36,11 +36,13 @@ export class BranchContextService {
 
         if (enabled) {
           this.dataService.getActiveBranches().subscribe(branches => {
-            this.branchesSource.next(branches);
+            this.branchesSource.next(branches || []);
 
-            const selectedBranchId = this.resolveSelectedBranchId(branches);
+            const selectedBranchId = this.resolveSelectedBranchId(branches || []);
             this.setSelectedBranchId(selectedBranchId);
           });
+        } else {
+          this.setSelectedBranchId('all');
         }
       },
       error: (err) => console.log('Branch context refresh skipped (unauthorized)')
@@ -48,8 +50,7 @@ export class BranchContextService {
   }
 
   private resolveSelectedBranchId(branches: Branch[]): string | number | 'all' {
-    const saved = localStorage.getItem('selectedBranchId');
-    if (saved === 'all') {
+    if (!branches || branches.length === 0) {
       return 'all';
     }
 
@@ -57,13 +58,18 @@ export class BranchContextService {
     const mainBranchId = mainBranch?.id;
     const fallbackBranchId = mainBranchId ?? branches[0]?.id;
 
-    if (!saved) {
-      return fallbackBranchId ?? 'all';
+    const saved = localStorage.getItem('selectedBranchId');
+
+    // Only stay on 'all' if user explicitly selected 'all' while branches were active
+    if (saved === 'all' && sessionStorage.getItem('branchExplicitlyAll') === 'true') {
+      return 'all';
     }
 
-    const matchingBranch = branches.find(branch => String(branch.id) === String(saved));
-    if (matchingBranch?.id !== undefined) {
-      return matchingBranch.id;
+    if (saved && saved !== 'all') {
+      const matchingBranch = branches.find(branch => String(branch.id) === String(saved));
+      if (matchingBranch?.id !== undefined) {
+        return matchingBranch.id;
+      }
     }
 
     return fallbackBranchId ?? 'all';
@@ -72,6 +78,11 @@ export class BranchContextService {
   setSelectedBranchId(id: string | number | 'all') {
     this.selectedBranchIdSource.next(id);
     localStorage.setItem('selectedBranchId', String(id));
+    if (id === 'all') {
+      sessionStorage.setItem('branchExplicitlyAll', 'true');
+    } else {
+      sessionStorage.removeItem('branchExplicitlyAll');
+    }
   }
 
   getSelectedBranchId(): string | number | 'all' {

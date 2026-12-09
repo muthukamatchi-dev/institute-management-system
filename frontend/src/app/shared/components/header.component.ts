@@ -16,7 +16,7 @@ import { ToastService } from '../../services/toast.service';
   template: `
     <header class="h-16 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md border-b-2 border-slate-200/60 dark:border-slate-800 px-6 flex items-center justify-between sticky top-0 z-30 shadow-sm">
       <div class="flex items-center gap-4">
-        <button (click)="toggleSidebar.emit()" class="md:hidden p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-600 dark:text-slate-400">☰</button>
+        <button *ngIf="!isSuperAdmin()" (click)="toggleSidebar.emit()" class="md:hidden p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-600 dark:text-slate-400">☰</button>
         <div class="flex items-center gap-2">
           <span class="text-xl hidden sm:block">{{ getTitleIcon() }}</span>
           <h2 class="text-lg font-black text-slate-800 dark:text-white tracking-tight">{{ title }}</h2>
@@ -132,7 +132,7 @@ import { ToastService } from '../../services/toast.service';
               <span class="text-lg group-hover/item:scale-110 transition-transform">👤</span> 
               <span>My Profile</span>
             </a>
-            <a routerLink="/settings" class="flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-primary-50 dark:hover:bg-primary-900/10 hover:text-primary-700 dark:hover:text-primary-400 transition-colors font-bold group/item">
+            <a *ngIf="isAdmin" routerLink="/settings" class="flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-primary-50 dark:hover:bg-primary-900/10 hover:text-primary-700 dark:hover:text-primary-400 transition-colors font-bold group/item">
               <span class="text-lg group-hover/item:scale-110 transition-transform">⚙️</span> 
               <span>Settings</span>
             </a>
@@ -146,7 +146,7 @@ import { ToastService } from '../../services/toast.service';
               <span>About Institute</span>
             </button>
             
-            <button *ngIf="isInstallable" (click)="installPwa()" 
+            <button (click)="installPwa()" 
                     class="w-full flex items-center gap-3 px-5 py-2.5 text-sm text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/10 transition-all font-black group/install overflow-hidden relative">
               <div class="absolute inset-0 bg-primary-500/5 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out"></div>
               <span class="text-lg group-hover:scale-125 transition-transform animate-bounce-subtle">📥</span> 
@@ -218,7 +218,7 @@ import { ToastService } from '../../services/toast.service';
                   <span>📋</span> Plan Subscription & System Details
                 </h4>
                 <span class="text-xs font-black text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 px-3 py-1 rounded-xl border border-primary-100 dark:border-primary-800/40">
-                  {{ aboutDetails?.plan?.version || 'Classivo CMS v2.4.0 PRO' }}
+                  {{ aboutDetails?.plan?.version || 'LearnNexa CMS v2.4.0 PRO' }}
                 </span>
               </div>
 
@@ -243,7 +243,7 @@ import { ToastService } from '../../services/toast.service';
                   <div class="min-w-0 flex-1">
                     <p class="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Institute ID & Support</p>
                     <p class="text-sm font-black text-slate-900 dark:text-white truncate mt-0.5">{{ aboutDetails?.institute?.registrationId || 'INS-1001' }}</p>
-                    <p class="text-xs font-bold text-primary-600 dark:text-primary-400 truncate">{{ aboutDetails?.plan?.supportEmail || 'support@classivo.app' }}</p>
+                    <p class="text-xs font-bold text-primary-600 dark:text-primary-400 truncate">{{ aboutDetails?.plan?.supportEmail || 'support@learnnexa.app' }}</p>
                   </div>
                 </div>
               </div>
@@ -420,6 +420,11 @@ export class HeaderComponent implements OnInit, OnDestroy {
   isHeaderHidden = false;
   isBranchSelectorVisible = false;
 
+  get isAdmin(): boolean {
+    const role = (this.user?.role_name || this.user?.role || '').trim().toLowerCase();
+    return role === 'admin' || role === 'super admin' || role === 'super_admin';
+  }
+
   private updateBranchVisibility() {
     this.isBranchSelectorVisible = this.isBranchContextEnabled && !this.isHeaderHidden;
   }
@@ -564,15 +569,29 @@ export class HeaderComponent implements OnInit, OnDestroy {
     this.isInstallable = true;
   }
 
+  @HostListener('window:pwa-prompt-ready')
+  onPwaPromptReady() {
+    if (typeof window !== 'undefined') {
+      this.deferredPrompt = (window as any).pwaDeferredPrompt;
+      this.isInstallable = true;
+    }
+  }
+
   installPwa() {
-    if (!this.deferredPrompt) return;
-    this.deferredPrompt.prompt();
-    this.deferredPrompt.userChoice.then((choiceResult: any) => {
-      if (choiceResult.outcome === 'accepted') {
-        this.isInstallable = false;
-      }
-      this.deferredPrompt = null;
-    });
+    const prompt = this.deferredPrompt || (typeof window !== 'undefined' ? (window as any).pwaDeferredPrompt : null);
+    if (prompt) {
+      prompt.prompt();
+      prompt.userChoice.then((choiceResult: any) => {
+        if (choiceResult.outcome === 'accepted') {
+          this.isInstallable = false;
+          this.toastService.success('LearnNexa App installed successfully!');
+        }
+        this.deferredPrompt = null;
+        if (typeof window !== 'undefined') (window as any).pwaDeferredPrompt = null;
+      });
+    } else {
+      this.toastService.info('To install on desktop, click the Install icon (⊕) in the browser address bar.');
+    }
   }
 
   // About Modal State & Logic

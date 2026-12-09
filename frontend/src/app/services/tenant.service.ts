@@ -18,16 +18,18 @@ export interface TenantInfo {
  * 
  * Detects the current tenant from the browser URL hostname.
  * Examples:
- *   abcschool.classivo.app  → subdomain = "abcschool"
+ *   abcschool.learnnexa.app  → subdomain = "abcschool"
  *   abcschool.localhost     → subdomain = "abcschool"
  *   localhost               → main domain (no tenant)
- *   classivo.app            → main domain (no tenant)
+ *   learnnexa.app            → main domain (no tenant)
  */
+import { API_URL } from '../../environments/environment';
+
 @Injectable({
     providedIn: 'root'
 })
 export class TenantService {
-    private apiUrl = 'http://localhost:8081/api';
+    private apiUrl = API_URL;
 
     private subdomainSubject = new BehaviorSubject<string | null>(null);
     public subdomain$ = this.subdomainSubject.asObservable();
@@ -53,9 +55,12 @@ export class TenantService {
 
         // Handle localhost-based dev (abcschool.localhost)
         if (hostname.endsWith('.localhost') || hostname.endsWith('.127.0.0.1')) {
-            const sub = hostname.substring(0, hostname.lastIndexOf('.'));
+            let sub = hostname.substring(0, hostname.lastIndexOf('.'));
             if (sub && sub !== 'www') {
-                this._subdomain = sub.toLowerCase();
+                try {
+                    sub = decodeURIComponent(sub);
+                } catch (e) {}
+                this._subdomain = sub.toLowerCase().trim().replace(/\s+/g, '-').replace(/_+/g, '-');
                 this._isMainDomain = false;
             }
         }
@@ -69,7 +74,7 @@ export class TenantService {
             this._subdomain = null;
             this._isMainDomain = true;
         }
-        // Handle subdomain.appDomain (e.g., abcschool.classivo.app)
+        // Handle subdomain.appDomain (e.g., abcschool.learnnexa.app)
         else if (hostname.endsWith('.' + this.appDomain)) {
             const sub = hostname.substring(0, hostname.length - this.appDomain.length - 1);
             if (sub && sub !== 'www') {
@@ -149,14 +154,20 @@ export class TenantService {
     getTenantUrl(subdomain: string): string {
         const protocol = window.location.protocol;
         const port = window.location.port;
+        const portPart = port ? `:${port}` : '';
+        const hostname = window.location.hostname;
+
+        if (hostname.includes('.nip.io')) {
+            const baseDomain = hostname.substring(hostname.indexOf('.') + 1);
+            return `${protocol}//${subdomain}.${baseDomain}${portPart}`;
+        }
 
         if (this.appDomain === 'localhost') {
             // Local dev: abcschool.localhost:4200
-            const portPart = port ? `:${port}` : '';
             return `${protocol}//${subdomain}.localhost${portPart}`;
         }
 
-        // Production: abcschool.classivo.app
+        // Production: abcschool.learnnexa.app
         return `${protocol}//${subdomain}.${this.appDomain}`;
     }
 }

@@ -3,13 +3,14 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { DataService } from '../../services/data.service';
 import { AuthService } from '../../services/auth.service';
+import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../../shared/ui/modal.component';
 import { DashboardComponent } from './dashboard.component';
 
 @Component({
   selector: 'app-dashboard-mobile',
   standalone: true,
-  imports: [CommonModule, RouterModule, ModalComponent],
+  imports: [CommonModule, RouterModule, ModalComponent, FormsModule],
   templateUrl: './dashboard-mobile.component.html'
 })
 export class DashboardMobileComponent extends DashboardComponent {

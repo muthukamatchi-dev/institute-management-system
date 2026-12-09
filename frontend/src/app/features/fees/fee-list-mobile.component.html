@@ -1,58 +1,183 @@
 <!-- Mobile Fee List Template -->
 <div class="m-fees p-3 pb-24 space-y-4">
-  <div class="flex items-center justify-between">
-    <div>
-      <h2 class="text-xl font-bold text-slate-800 dark:text-white">Fee Management</h2>
-      <p class="text-xs text-slate-500">Track collections & dues</p>
+  <!-- Header with Actions -->
+  <div class="flex flex-col gap-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-xl font-black text-slate-800 dark:text-white tracking-tight">Fee Management</h2>
+        <p class="text-xs text-slate-500 font-medium">Track collections, dues & settlements</p>
+      </div>
+      <button (click)="openCollectModal()"
+        class="bg-primary-600 text-white font-black text-xs uppercase tracking-wider px-4 py-2.5 rounded-xl shadow-md shadow-primary-500/20 hover:bg-primary-700 transition-all flex items-center gap-1.5 active:scale-95">
+        <span class="text-base font-bold">+</span> Collect
+      </button>
+    </div>
+
+    <!-- Action Toolbar (Excel, PDF, Import) -->
+    <div class="flex items-center gap-2 bg-white dark:bg-slate-800/80 p-2 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 shadow-sm justify-between">
+      <div class="flex items-center gap-1">
+        <button (click)="exportToExcel()"
+          class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl transition-all text-xs font-bold flex items-center gap-1"
+          title="Export Excel">
+          <span>📊</span>
+          <span class="text-[11px]">Excel</span>
+        </button>
+        <button (click)="exportToPDF()"
+          class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl transition-all text-xs font-bold flex items-center gap-1"
+          title="Export PDF">
+          <span>📑</span>
+          <span class="text-[11px]">PDF</span>
+        </button>
+      </div>
+      <button (click)="triggerImport()"
+        class="px-3 py-1.5 bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 font-black text-[11px] uppercase tracking-wider rounded-xl transition-all flex items-center gap-1.5 border border-primary-100 dark:border-primary-800/50">
+        📥 Import
+      </button>
     </div>
   </div>
 
-  <!-- Search Bar -->
-  <input type="text" [(ngModel)]="searchTerm" placeholder="Search student name or reg..." 
-         class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-800 dark:text-white shadow-sm">
+  <!-- Mode Switcher (Batchwise vs One-to-One) -->
+  <div class="bg-white dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 shadow-sm space-y-2.5">
+    <div class="flex items-center bg-slate-100 dark:bg-slate-700/60 p-1 rounded-xl">
+      <button (click)="feesMode = 'batchwise'" 
+        [class.bg-white]="feesMode === 'batchwise'"
+        [class.dark:bg-slate-800]="feesMode === 'batchwise'" 
+        [class.shadow-sm]="feesMode === 'batchwise'"
+        [class.text-primary-600]="feesMode === 'batchwise'"
+        [class.dark:text-primary-400]="feesMode === 'batchwise'"
+        class="flex-1 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all text-slate-500 dark:text-slate-400 text-center">
+        Batchwise
+      </button>
+      <button (click)="feesMode = 'one-to-one'" 
+        [class.bg-white]="feesMode === 'one-to-one'"
+        [class.dark:bg-slate-800]="feesMode === 'one-to-one'" 
+        [class.shadow-sm]="feesMode === 'one-to-one'"
+        [class.text-primary-600]="feesMode === 'one-to-one'"
+        [class.dark:text-primary-400]="feesMode === 'one-to-one'"
+        class="flex-1 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all text-slate-500 dark:text-slate-400 text-center">
+        One-to-One
+      </button>
+    </div>
 
-  <!-- Fee Record Cards -->
+    <!-- Mode Specific Filters -->
+    <div class="flex flex-col gap-2">
+      <!-- One-to-One Search Bar -->
+      <div *ngIf="feesMode === 'one-to-one'" class="relative">
+        <input type="text" [(ngModel)]="searchTerm" placeholder="Search student name or reg..." 
+               class="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-primary-500/20">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+      </div>
+
+      <!-- Batchwise Batch Selector -->
+      <div *ngIf="feesMode === 'batchwise'" class="relative">
+        <select [(ngModel)]="selectedBatchId"
+          class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-primary-500/20">
+          <option value="">Filter by All Batches...</option>
+          <option *ngFor="let b of batches" [value]="b.id">{{ b.batchName }}</option>
+        </select>
+      </div>
+
+      <!-- Status Filter -->
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status:</span>
+        <select [(ngModel)]="statusFilter"
+          class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
+          <option value="all">All Status</option>
+          <option value="active">Active</option>
+          <option value="completed">Completed</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fee Record Cards List -->
   <div class="space-y-3">
-    <div *ngFor="let f of sortedFees()" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-3">
+    <div *ngFor="let f of paginatedFees()" (click)="viewDetails(f)"
+      class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3 cursor-pointer active:scale-[0.99] transition-transform">
       <div class="flex justify-between items-start">
-        <div>
-          <h3 class="font-bold text-slate-800 dark:text-white text-base">{{ f.studentName }}</h3>
-          <p class="text-xs text-slate-500 font-mono">{{ f.regNumber }} • {{ f.courseName || 'Course' }}</p>
+        <div class="space-y-0.5">
+          <h3 class="font-black text-slate-800 dark:text-white text-sm">{{ f.studentName }}</h3>
+          <p class="text-[11px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider">
+            {{ f.regNumber || 'N/A' }} • {{ f.courseName || 'Course' }}
+          </p>
+          <p *ngIf="f.lastPaymentDate" class="text-[10px] text-slate-400 italic">
+            Last paid: {{ f.lastPaymentDate }}
+          </p>
         </div>
-        <span [class.bg-emerald-100]="f.status === 'paid'" [class.text-emerald-700]="f.status === 'paid'"
-              [class.bg-amber-100]="f.status === 'partially_paid'" [class.text-amber-700]="f.status === 'partially_paid'"
-              [class.bg-rose-100]="f.status === 'pending'" [class.text-rose-700]="f.status === 'pending'"
-              class="px-2.5 py-1 rounded-full text-xs font-bold capitalize">
-          {{ f.status }}
-        </span>
+        <app-badge [label]="f.status" [type]="getStatusType(f.status)"></app-badge>
       </div>
 
-      <div class="grid grid-cols-3 gap-2 text-xs bg-slate-50 dark:bg-slate-900 p-2.5 rounded-lg text-center">
+      <!-- Amounts Grid -->
+      <div class="grid grid-cols-3 gap-2 text-xs bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-xl text-center border border-slate-100 dark:border-slate-800">
         <div>
-          <span class="text-[10px] text-slate-400 block font-bold">TOTAL</span>
-          <span class="font-extrabold text-slate-700 dark:text-slate-200">₹{{ f.totalAmount | number:'1.0-0' }}</span>
+          <span class="text-[10px] text-slate-400 block font-black uppercase tracking-wider">TOTAL</span>
+          <span class="font-extrabold text-slate-800 dark:text-slate-200">₹{{ f.totalAmount | number }}</span>
+          <span *ngIf="f.course_fee_period && f.course_fee_period !== 'course'" class="text-[9px] text-slate-400 block font-medium">
+            (₹{{ getMonthlyPayable(f) | number }}/{{ f.course_fee_period }})
+          </span>
         </div>
         <div>
-          <span class="text-[10px] text-emerald-500 block font-bold">PAID</span>
-          <span class="font-extrabold text-emerald-600">₹{{ f.paidAmount | number:'1.0-0' }}</span>
+          <span class="text-[10px] text-emerald-500 block font-black uppercase tracking-wider">PAID</span>
+          <span class="font-extrabold text-emerald-600 dark:text-emerald-400">₹{{ f.paidAmount | number }}</span>
         </div>
         <div>
-          <span class="text-[10px] text-rose-500 block font-bold">DUE</span>
-          <span class="font-extrabold text-rose-600">₹{{ f.balanceAmount | number:'1.0-0' }}</span>
+          <span class="text-[10px] text-rose-500 block font-black uppercase tracking-wider">DUE</span>
+          <span class="font-extrabold" [class.text-rose-600]="f.balanceAmount > 0" [class.dark:text-rose-400]="f.balanceAmount > 0" [class.text-slate-400]="f.balanceAmount <= 0">
+            ₹{{ f.balanceAmount | number }}
+          </span>
+          <span *ngIf="isMonthlyBilling(f) && f.balanceAmount > 0" class="text-[9px] text-primary-600 dark:text-primary-400 block font-bold">
+            Mo: ₹{{ getMonthlyPayable(f) | number }}
+          </span>
         </div>
       </div>
 
-      <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/50 justify-end">
-        <button (click)="openCollectModal(f)" class="px-3.5 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold shadow-sm">
-          💰 Collect Fee
+      <!-- Card Action Buttons -->
+      <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-700/50 justify-end" (click)="$event.stopPropagation()">
+        <button *ngIf="f.paidAmount > 0" (click)="previewFeeReceipt(f, $event)"
+          class="p-1.5 bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 rounded-xl text-xs font-bold active:scale-95 transition-all flex items-center gap-1"
+          title="Preview Receipt PDF">
+          <span>👁️</span>
+          <span>Receipt</span>
         </button>
-        <button (click)="viewDetails(f)" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold">
+        <button *ngIf="f.paidAmount > 0" (click)="downloadFeeReceipt(f, $event)"
+          class="p-1.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-bold active:scale-95 transition-all"
+          title="Download Receipt PDF">
+          📥
+        </button>
+        <button *ngIf="f.balanceAmount > 0" (click)="openCollectModal(f)"
+          class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-emerald-600/20 active:scale-95 transition-all">
+          💰 Collect
+        </button>
+        <button *ngIf="f.balanceAmount <= 0" (click)="viewReceipt(f)"
+          class="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold active:scale-95 transition-all">
+          📄 Settlement
+        </button>
+        <button (click)="viewDetails(f)"
+          class="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold active:scale-95 transition-all">
           Details
         </button>
       </div>
     </div>
-    <div *ngIf="sortedFees().length === 0" class="text-center py-6 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl">
+
+    <!-- Empty State -->
+    <div *ngIf="sortedFees().length === 0" class="text-center py-10 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
+      <span class="text-3xl block mb-2">💳</span>
       No fee records found.
+    </div>
+
+    <!-- Pagination Controls -->
+    <div *ngIf="sortedFees().length > 0" class="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 flex items-center justify-between">
+      <button (click)="prevPage()" [disabled]="currentPage === 1"
+        class="px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 disabled:opacity-40">
+        Prev
+      </button>
+      <div class="text-xs font-bold text-slate-500">
+        Page <span class="text-primary-600 font-black">{{ currentPage }}</span> / {{ totalPages() }}
+      </div>
+      <button (click)="nextPage()" [disabled]="currentPage === totalPages()"
+        class="px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 disabled:opacity-40">
+        Next
+      </button>
     </div>
   </div>
 </div>
@@ -60,47 +185,46 @@
 <!-- Details Modal -->
 <app-modal [isOpen]="isDetailsModalOpen" title="Fees Details" [showFooter]="false"
     (onClose)="isDetailsModalOpen = false">
-    <div class="space-y-6 py-2" *ngIf="selectedFeeInfo">
+    <div class="space-y-5 py-2" *ngIf="selectedFeeInfo">
         <!-- Student Header -->
         <div
-            class="flex items-center gap-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+            class="flex items-center gap-3 p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
             <div
-                class="w-12 h-12 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 flex items-center justify-center text-xl font-bold">
+                class="w-11 h-11 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 flex items-center justify-center text-lg font-bold">
                 {{ selectedFeeInfo.studentName?.charAt(0) }}
             </div>
             <div>
-                <h3 class="font-black text-slate-800 dark:text-white">{{ selectedFeeInfo.studentName }}</h3>
-                <p class="text-xs text-slate-500 font-bold uppercase tracking-widest">{{ selectedFeeInfo.regNumber }} •
+                <h3 class="font-black text-slate-800 dark:text-white text-sm">{{ selectedFeeInfo.studentName }}</h3>
+                <p class="text-[11px] text-slate-500 font-bold uppercase tracking-wider">{{ selectedFeeInfo.regNumber }} •
                     {{ selectedFeeInfo.courseName }} • {{ selectedFeeInfo.batchName }}</p>
             </div>
         </div>
 
         <!-- Status Summary Cards -->
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-2 gap-3">
             <div
-                class="p-4 bg-emerald-50 dark:bg-emerald-900/20 rounded-[2rem] border border-emerald-100 dark:border-emerald-900/50">
-                <p class="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-1">Total Paid</p>
-                <p class="text-xl font-black text-emerald-700 dark:text-emerald-400">₹{{ selectedFeeInfo.paidAmount |
+                class="p-3.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-2xl border border-emerald-100 dark:border-emerald-900/50">
+                <p class="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-0.5">Total Paid</p>
+                <p class="text-lg font-black text-emerald-700 dark:text-emerald-400">₹{{ selectedFeeInfo.paidAmount |
                     number }}</p>
             </div>
             <div
-                class="p-4 bg-rose-50 dark:bg-rose-900/20 rounded-[2rem] border border-rose-100 dark:border-rose-900/50">
-                <p class="text-[10px] font-black text-rose-600 uppercase tracking-widest mb-1">Balance Due</p>
-                <p class="text-xl font-black text-rose-700 dark:text-rose-400">₹{{ selectedFeeInfo.balanceAmount |
+                class="p-3.5 bg-rose-50 dark:bg-rose-900/20 rounded-2xl border border-rose-100 dark:border-rose-900/50">
+                <p class="text-[10px] font-black text-rose-600 uppercase tracking-widest mb-0.5">Balance Due</p>
+                <p class="text-lg font-black text-rose-700 dark:text-rose-400">₹{{ selectedFeeInfo.balanceAmount |
                     number }}</p>
             </div>
         </div>
 
         <!-- Fee Structure Detail -->
         <div *ngIf="selectedFeeInfo.course_fee_period"
-            class="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-2">
+            class="p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1.5">
             <p class="font-bold uppercase tracking-wider text-[10px] text-slate-400">Fee Calculation Details</p>
             <div class="flex justify-between">
                 <span>{{ getPeriodLabel(selectedFeeInfo) }} Rate:</span>
                 <span class="font-bold text-slate-800 dark:text-slate-200">
                     ₹{{ getMonthlyPayable(selectedFeeInfo) | number }}
-                    <span *ngIf="selectedFeeInfo.course_fee_period !== 'course'">/ {{ selectedFeeInfo.course_fee_period
-                        }}</span>
+                    <span *ngIf="selectedFeeInfo.course_fee_period !== 'course'">/ {{ selectedFeeInfo.course_fee_period }}</span>
                     <span *ngIf="selectedFeeInfo.course_fee_period === 'course'"> (One-time)</span>
                 </span>
             </div>
@@ -110,90 +234,94 @@
             </div>
             <div class="flex justify-between" *ngIf="(selectedFeeInfo.fee_overdue || 0) > 0">
                 <span class="text-rose-500 font-medium">Overdue Amount:</span>
-                <span class="font-bold text-rose-600 dark:text-rose-400">₹{{ selectedFeeInfo.fee_overdue | number
-                    }}</span>
+                <span class="font-bold text-rose-600 dark:text-rose-400">₹{{ selectedFeeInfo.fee_overdue | number }}</span>
             </div>
             <div class="flex justify-between">
                 <span>This {{ getPeriodLabel(selectedFeeInfo) }} Payable:</span>
-                <span class="font-bold text-slate-800 dark:text-slate-200">₹{{ ((selectedFeeInfo.this_period_payable ||
-                    0) - (selectedFeeInfo.fee_overdue || 0)) | number }}</span>
+                <span class="font-bold text-slate-800 dark:text-slate-200">₹{{ ((selectedFeeInfo.this_period_payable || 0) - (selectedFeeInfo.fee_overdue || 0)) | number }}</span>
             </div>
             <div class="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-700">
                 <span>Total Amount to Pay:</span>
-                <span class="font-extrabold text-primary-600 dark:text-primary-400">₹{{
-                    selectedFeeInfo.this_period_payable | number }}</span>
+                <span class="font-extrabold text-primary-600 dark:text-primary-400">₹{{ selectedFeeInfo.this_period_payable | number }}</span>
             </div>
             <div class="flex justify-between">
                 <span>Calculated Total Fees:</span>
-                <span class="font-bold text-slate-800 dark:text-slate-200">₹{{ selectedFeeInfo.totalAmount |
-                    number }}</span>
+                <span class="font-bold text-slate-800 dark:text-slate-200">₹{{ selectedFeeInfo.totalAmount | number }}</span>
             </div>
         </div>
 
         <!-- Payment History -->
         <div>
-            <h4 class="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
+            <h4 class="text-xs font-black text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-2">
                 <span>⏱</span> Transaction History
             </h4>
-            <div class="space-y-3 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+            <div class="space-y-2.5 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
                 <div *ngIf="feeHistory.length === 0"
-                    class="text-center py-6 text-slate-400 italic text-sm border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-2xl">
+                    class="text-center py-5 text-slate-400 italic text-xs border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
                     No transactions found
                 </div>
                 <div *ngFor="let h of feeHistory"
-                    class="flex items-center justify-between p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 group hover:border-primary-500/30 transition-all">
-                    <div class="flex items-center gap-3">
-                        <div class="p-2 bg-slate-50 dark:bg-slate-800 rounded-lg text-lg">💰</div>
+                    class="flex items-center justify-between p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center gap-2.5">
+                        <div class="p-1.5 bg-slate-50 dark:bg-slate-800 rounded-lg text-sm">💰</div>
                         <div>
-                            <p class="font-black text-slate-700 dark:text-slate-300">₹{{ h.amount | number }}</p>
-                            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{{ h.date }} • {{
-                                h.method }}</p>
+                            <p class="font-black text-slate-800 dark:text-slate-200 text-xs">₹{{ h.amount | number }}</p>
+                            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{{ h.date }} • {{ h.method }}</p>
                         </div>
                     </div>
-                    <button type="button" (click)="deleteReceipt(h)"
-                        class="p-2 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-500 hover:text-rose-700 rounded-lg transition-colors"
-                        title="Delete payment">
-                        🗑️
-                    </button>
+                    <div class="flex items-center gap-1">
+                        <button type="button" (click)="generateReceiptPDF(h, 'preview')"
+                            class="p-1.5 hover:bg-primary-50 dark:hover:bg-primary-950/30 text-primary-600 dark:text-primary-400 rounded-lg transition-colors text-xs"
+                            title="Preview receipt PDF">
+                            👁️
+                        </button>
+                        <button type="button" (click)="generateReceiptPDF(h, 'download')"
+                            class="p-1.5 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 rounded-lg transition-colors text-xs"
+                            title="Download receipt PDF">
+                            📥
+                        </button>
+                        <button type="button" (click)="deleteReceipt(h)"
+                            class="p-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-500 rounded-lg transition-colors text-xs"
+                            title="Delete payment">
+                            🗑️
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
 
         <!-- Reminder Section (For Unpaid/Partial) -->
         <div *ngIf="selectedFeeInfo.balanceAmount > 0"
-            class="p-5 bg-indigo-50 dark:bg-indigo-900/20 rounded-[2rem] border border-indigo-100 dark:border-indigo-900/50 space-y-4">
+            class="p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl border border-indigo-100 dark:border-indigo-900/50 space-y-3">
             <div class="flex items-center justify-between">
                 <div>
-                    <h4 class="font-black text-indigo-900 dark:text-indigo-100 text-sm">Follow-up Reminder</h4>
-                    <p class="text-[11px] text-indigo-600/70 dark:text-indigo-400/70 font-medium leading-tight mt-0.5">
+                    <h4 class="font-black text-indigo-900 dark:text-indigo-100 text-xs">Follow-up Reminder</h4>
+                    <p class="text-[10px] text-indigo-600/70 dark:text-indigo-400/70 font-medium leading-tight">
                         Automated notification to collect due amount.</p>
                 </div>
-                <!-- Premium Toggle -->
                 <label class="relative inline-flex items-center cursor-pointer group">
                     <input type="checkbox" [(ngModel)]="reminderData.enabled" (change)="saveReminder()"
                         class="sr-only peer">
                     <div
-                        class="w-11 h-6 bg-slate-200 dark:bg-slate-800 rounded-full peer peer-focus:ring-2 peer-focus:ring-indigo-500/20 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600">
+                        class="w-10 h-5 bg-slate-200 dark:bg-slate-800 rounded-full peer peer-focus:ring-2 peer-focus:ring-indigo-500/20 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600">
                     </div>
                 </label>
             </div>
 
             <div *ngIf="reminderData.enabled" class="animate-in slide-in-from-top-2 duration-300">
-                <label
-                    class="block text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-1.5 ml-1">Reminder
-                    Date</label>
+                <label class="block text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-1">Reminder Date</label>
                 <app-date-picker [(ngModel)]="reminderData.date" (change)="saveReminder()"></app-date-picker>
             </div>
         </div>
 
-        <div class="flex gap-3 pt-2">
+        <div class="flex gap-2.5 pt-1">
             <button (click)="isDetailsModalOpen = false"
-                class="flex-1 py-4 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
-                Close Details
+                class="flex-1 py-3 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl font-black text-xs uppercase tracking-wider hover:bg-slate-200 transition-all">
+                Close
             </button>
             <button *ngIf="selectedFeeInfo.balanceAmount > 0"
                 (click)="isDetailsModalOpen = false; openCollectModal(selectedFeeInfo)"
-                class="flex-[2] py-4 bg-primary-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-primary-500/20 hover:bg-primary-700 transition-all">
+                class="flex-[2] py-3 bg-primary-600 text-white rounded-xl font-black text-xs uppercase tracking-wider shadow-lg shadow-primary-500/20 hover:bg-primary-700 transition-all">
                 Update Payment
             </button>
         </div>
@@ -206,48 +334,45 @@
     actionLabel="Record Payment" (onClose)="isCollectModalOpen = false" (onSubmit)="savePayment()">
     <div class="space-y-4">
         <div *ngIf="!paymentData.studentId" class="relative">
-            <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Select Student</label>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Select Student</label>
             <div class="relative">
                 <input type="text" [(ngModel)]="studentSearchQuery" (focus)="showStudentDropdown = true"
                     placeholder="Search by name, reg no or batch..."
-                    class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 rounded-2xl text-slate-800 dark:text-white focus:ring-2 focus:ring-primary-500/20 outline-none pr-10">
-                <div class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">
+                    class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-primary-500/20 pr-10">
+                <div class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">
                     <span *ngIf="!showStudentDropdown">🔍</span>
-                    <span *ngIf="showStudentDropdown" (click)="showStudentDropdown = false"
-                        class="cursor-pointer">✕</span>
+                    <span *ngIf="showStudentDropdown" (click)="showStudentDropdown = false" class="cursor-pointer">✕</span>
                 </div>
             </div>
 
             <!-- Custom Dropdown Results -->
             <div *ngIf="showStudentDropdown"
-                class="absolute z-[100] left-0 right-0 mt-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-2xl max-h-60 overflow-y-auto overflow-x-hidden divide-y divide-slate-100 dark:divide-slate-800 custom-scrollbar animate-in fade-in slide-in-from-top-2 duration-200">
+                class="absolute z-[100] left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 custom-scrollbar animate-in fade-in duration-200">
                 <div *ngIf="filteredStudentOptions.length === 0"
-                    class="p-4 text-center text-slate-500 dark:text-slate-400">
-                    No students found matching your search.
+                    class="p-3 text-center text-xs text-slate-500">
+                    No students found.
                 </div>
                 <div *ngFor="let student of filteredStudentOptions" (click)="selectStudent(student)"
-                    class="p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors group">
+                    class="p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors group">
                     <div class="flex flex-col">
-                        <span
-                            class="font-bold text-slate-800 dark:text-white group-hover:text-primary-500 transition-colors">
+                        <span class="font-bold text-xs text-slate-800 dark:text-white group-hover:text-primary-500">
                             {{ student.regNumber ? student.regNumber + ' - ' : '' }}{{ student.name }}
                         </span>
-                        <span class="text-xs text-slate-400 dark:text-slate-500 italic mt-0.5">
+                        <span class="text-[10px] text-slate-400 italic">
                             Batch: {{ student.batchName || 'Not Assigned' }}
                         </span>
                     </div>
                 </div>
             </div>
 
-            <!-- Backdrop to close dropdown -->
             <div *ngIf="showStudentDropdown" class="fixed inset-0 z-[90]" (click)="showStudentDropdown = false"></div>
         </div>
 
-        <div class="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-2xl border border-indigo-100 dark:border-indigo-900/50 space-y-3"
+        <div class="bg-indigo-50 dark:bg-indigo-900/20 p-3.5 rounded-2xl border border-indigo-100 dark:border-indigo-900/50 space-y-2.5"
             *ngIf="selectedFeeInfo">
             <div class="grid grid-cols-2 gap-2 text-xs">
                 <div>
-                    <span class="font-bold text-slate-400 dark:text-slate-500 uppercase text-[10px] block">Total Course Fee</span>
+                    <span class="font-bold text-slate-400 dark:text-slate-500 uppercase text-[10px] block">Total Fee</span>
                     <span class="font-bold text-slate-700 dark:text-slate-200">₹{{ selectedFeeInfo.totalAmount | number }}</span>
                 </div>
                 <div class="text-right">
@@ -268,28 +393,28 @@
             </div>
 
             <div class="flex justify-between items-center pt-2 border-t border-indigo-100 dark:border-indigo-900/50">
-                <span class="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase">Amount to Pay</span>
-                <span class="text-xl font-black text-indigo-700 dark:text-indigo-300">₹{{ (selectedFeeInfo.this_period_payable || 0) | number }}</span>
+                <span class="text-xs font-bold text-indigo-500 uppercase">Amount to Pay</span>
+                <span class="text-lg font-black text-indigo-700 dark:text-indigo-300">₹{{ (selectedFeeInfo.this_period_payable || 0) | number }}</span>
             </div>
             <div class="flex justify-between items-center text-xs">
-                <span class="text-slate-400 dark:text-slate-500 font-bold uppercase text-[10px]">Remaining Balance</span>
+                <span class="text-slate-400 font-bold uppercase text-[10px]">Remaining Balance</span>
                 <span class="text-slate-700 dark:text-slate-300 font-bold">₹{{ (selectedFeeInfo.balanceAmount - (paymentData.amount || 0)) | number }}</span>
             </div>
         </div>
 
         <div>
             <div class="flex justify-between items-center mb-1">
-                <label class="block text-sm font-bold text-slate-700 dark:text-slate-300">Payment Amount (₹)</label>
-                <span *ngIf="selectedFeeInfo" class="text-xs text-primary-500 font-extrabold">
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">Payment Amount (₹)</label>
+                <span *ngIf="selectedFeeInfo" class="text-[11px] text-primary-500 font-extrabold">
                     Default: ₹{{ selectedFeeInfo.this_period_payable | number }}
                 </span>
             </div>
             <input type="number" [(ngModel)]="paymentData.amount"
-                class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-none rounded-2xl text-slate-800 dark:text-white focus:ring-2 focus:ring-primary-500/20 font-bold text-lg outline-none"
+                class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-white font-black text-base outline-none focus:ring-2 focus:ring-primary-500/20"
                 placeholder="Enter amount to collect">
 
             <!-- Quick Payment Selector Chips -->
-            <div *ngIf="selectedFeeInfo && selectedFeeInfo.balanceAmount > 0" class="flex flex-wrap gap-2 mt-2">
+            <div *ngIf="selectedFeeInfo && selectedFeeInfo.balanceAmount > 0" class="flex flex-wrap gap-1.5 mt-2">
                 <button type="button" (click)="setQuickAmountToPayable()"
                     [class.bg-primary-600]="paymentData.amount === selectedFeeInfo.this_period_payable"
                     [class.text-white]="paymentData.amount === selectedFeeInfo.this_period_payable"
@@ -297,8 +422,8 @@
                     [class.dark:bg-slate-800]="paymentData.amount !== selectedFeeInfo.this_period_payable"
                     [class.text-slate-700]="paymentData.amount !== selectedFeeInfo.this_period_payable"
                     [class.dark:text-slate-300]="paymentData.amount !== selectedFeeInfo.this_period_payable"
-                    class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-slate-200 dark:border-slate-700 hover:border-primary-500">
-                    Amount to Pay (₹{{ selectedFeeInfo.this_period_payable | number }})
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border border-slate-200 dark:border-slate-700">
+                    Payable (₹{{ selectedFeeInfo.this_period_payable | number }})
                 </button>
 
                 <button type="button" (click)="setQuickAmount(1)" *ngIf="isMonthlyBilling(selectedFeeInfo)"
@@ -308,8 +433,30 @@
                     [class.dark:bg-slate-800]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo)"
                     [class.text-slate-700]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo)"
                     [class.dark:text-slate-300]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo)"
-                    class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-slate-200 dark:border-slate-700 hover:border-primary-500">
-                    1 Month (₹{{ getMonthlyPayable(selectedFeeInfo) | number }})
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border border-slate-200 dark:border-slate-700">
+                    1 Mo (₹{{ getMonthlyPayable(selectedFeeInfo) | number }})
+                </button>
+                <button type="button" (click)="setQuickAmount(2)"
+                    *ngIf="isMonthlyBilling(selectedFeeInfo) && selectedFeeInfo.balanceAmount >= getMonthlyPayable(selectedFeeInfo) * 2"
+                    [class.bg-primary-600]="paymentData.amount === getMonthlyPayable(selectedFeeInfo) * 2"
+                    [class.text-white]="paymentData.amount === getMonthlyPayable(selectedFeeInfo) * 2"
+                    [class.bg-slate-100]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo) * 2"
+                    [class.dark:bg-slate-800]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo) * 2"
+                    [class.text-slate-700]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo) * 2"
+                    [class.dark:text-slate-300]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo) * 2"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border border-slate-200 dark:border-slate-700">
+                    2 Mo (₹{{ getMonthlyPayable(selectedFeeInfo) * 2 | number }})
+                </button>
+                <button type="button" (click)="setQuickAmount(3)"
+                    *ngIf="isMonthlyBilling(selectedFeeInfo) && selectedFeeInfo.balanceAmount >= getMonthlyPayable(selectedFeeInfo) * 3"
+                    [class.bg-primary-600]="paymentData.amount === getMonthlyPayable(selectedFeeInfo) * 3"
+                    [class.text-white]="paymentData.amount === getMonthlyPayable(selectedFeeInfo) * 3"
+                    [class.bg-slate-100]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo) * 3"
+                    [class.dark:bg-slate-800]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo) * 3"
+                    [class.text-slate-700]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo) * 3"
+                    [class.dark:text-slate-300]="paymentData.amount !== getMonthlyPayable(selectedFeeInfo) * 3"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border border-slate-200 dark:border-slate-700">
+                    3 Mo (₹{{ getMonthlyPayable(selectedFeeInfo) * 3 | number }})
                 </button>
                 <button type="button" (click)="setQuickAmount(-1)"
                     [class.bg-primary-600]="paymentData.amount === selectedFeeInfo.balanceAmount"
@@ -318,16 +465,16 @@
                     [class.dark:bg-slate-800]="paymentData.amount !== selectedFeeInfo.balanceAmount"
                     [class.text-slate-700]="paymentData.amount !== selectedFeeInfo.balanceAmount"
                     [class.dark:text-slate-300]="paymentData.amount !== selectedFeeInfo.balanceAmount"
-                    class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-slate-200 dark:border-slate-700 hover:border-primary-500">
-                    Full Balance (₹{{ selectedFeeInfo.balanceAmount | number }})
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border border-slate-200 dark:border-slate-700">
+                    Full (₹{{ selectedFeeInfo.balanceAmount | number }})
                 </button>
             </div>
         </div>
 
         <div>
-            <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
             <select [(ngModel)]="paymentData.method"
-                class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 rounded-2xl text-slate-800 dark:text-white focus:ring-2 focus:ring-primary-500/20 outline-none cursor-pointer">
+                class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none cursor-pointer">
                 <option value="Cash">Cash</option>
                 <option value="UPI">UPI / GPay</option>
                 <option value="Bank Transfer">Bank Transfer</option>
@@ -336,22 +483,114 @@
         </div>
 
         <div>
-            <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Payment Date</label>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Payment Date</label>
             <app-date-picker [(ngModel)]="paymentData.date"></app-date-picker>
         </div>
 
         <div>
-            <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Transaction Ref / Receipt No (Optional)</label>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Transaction Ref / Receipt No (Optional)</label>
             <input type="text" [(ngModel)]="paymentData.refNo"
-                class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-none rounded-2xl text-slate-800 dark:text-white focus:ring-2 focus:ring-primary-500/20 outline-none"
+                class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none"
                 placeholder="e.g. TXN123456 or REC-001">
         </div>
 
         <!-- Custom Fields Section -->
-        <div class="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800">
+        <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
             <app-custom-fields-renderer location="collect_fee"
                 [entityId]="selectedFeeInfo ? selectedFeeInfo.id : ''"></app-custom-fields-renderer>
         </div>
     </div>
 </app-modal>
 
+<!-- Import Modal -->
+<app-modal [isOpen]="isImportModalOpen" title="Batch Import Payment Records" (onClose)="isImportModalOpen = false"
+    [showFooter]="false">
+    <div class="space-y-4">
+        <div class="p-4 bg-emerald-50 dark:bg-emerald-900/20 rounded-2xl border border-emerald-100 dark:border-emerald-800/50">
+            <div class="flex items-center justify-between mb-2">
+                <h4 class="font-black text-emerald-900 dark:text-emerald-100 text-xs flex items-center gap-1.5">
+                    📑 Quick Guidance
+                </h4>
+                <button (click)="toggleGuidance()"
+                    class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider hover:underline">
+                    {{ isGuidanceOpen ? 'Hide' : 'Show Columns' }}
+                </button>
+            </div>
+
+            <div *ngIf="isGuidanceOpen"
+                class="grid grid-cols-2 gap-2 animate-in fade-in duration-300">
+                <div *ngFor="let col of ['Student ID*', 'Amount*', 'Method', 'Reference']"
+                    class="px-2.5 py-1.5 bg-white dark:bg-slate-900 rounded-lg text-[10px] font-bold text-slate-600 dark:text-slate-400 border border-emerald-100 dark:border-emerald-800/30">
+                    {{ col }}
+                </div>
+                <div *ngFor="let cf of customFields"
+                    class="px-2.5 py-1.5 bg-emerald-100/50 dark:bg-emerald-900/40 rounded-lg text-[10px] font-bold text-emerald-700 dark:text-emerald-300 border border-emerald-200/50 dark:border-emerald-800/50">
+                    {{ cf.label }}
+                </div>
+            </div>
+            <p class="text-[10px] text-emerald-700/70 dark:text-emerald-300/60 mt-2 leading-relaxed italic">
+                * Required fields. "Student ID" refers to the internal system ID. Amount must be positive.
+            </p>
+        </div>
+
+        <div class="space-y-2">
+            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Upload Transaction Sheet</label>
+            <div class="relative group">
+                <input type="file" (change)="onFileChange($event)" accept=".xlsx, .xls, .csv"
+                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                <div
+                    class="p-6 bg-slate-50 dark:bg-slate-800/50 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl flex flex-col items-center justify-center transition-all text-center">
+                    <span class="text-3xl mb-1">
+                        {{ importFile ? '🧾' : '📤' }}
+                    </span>
+                    <p class="font-bold text-xs text-slate-700 dark:text-slate-200">
+                        {{ importFile ? importFile.name : 'Choose spreadsheet file' }}
+                    </p>
+                    <p class="text-[9px] text-slate-400 mt-0.5 font-bold uppercase">XLSX, XLS, OR CSV (MAX 10MB)</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex gap-2.5 pt-1">
+            <button (click)="isImportModalOpen = false"
+                class="flex-1 py-3 font-black text-xs uppercase tracking-wider text-slate-400 hover:text-slate-600 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                Abort
+            </button>
+            <button (click)="processImport()" [disabled]="!importFile"
+                class="flex-[2] bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-black text-xs uppercase tracking-wider transition-all shadow-md shadow-emerald-600/20 disabled:opacity-50">
+                ⚡ Process
+            </button>
+        </div>
+    </div>
+</app-modal>
+
+<!-- Fee Receipt PDF Preview Modal (Mobile) -->
+<app-modal [isOpen]="isReceiptPreviewModalOpen" title="Fee Receipt Preview" size="4xl" [showFooter]="false"
+    (onClose)="closeReceiptPreviewModal()">
+    <div class="space-y-3">
+        <div class="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div class="truncate mr-2">
+                <h4 class="font-bold text-xs text-slate-800 dark:text-white truncate">{{ currentReceiptFileName }}</h4>
+                <p class="text-[10px] text-slate-400">Portrait Format (A4)</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" (click)="openPreviewInNewTab()"
+                    class="px-2.5 py-1.5 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-600 active:scale-95">
+                    ↗️
+                </button>
+                <button type="button" (click)="downloadCurrentReceipt()"
+                    class="px-3 py-1.5 bg-primary-600 text-white rounded-lg text-xs font-bold shadow-md shadow-primary-500/20 active:scale-95 flex items-center gap-1">
+                    <span>📥</span>
+                    <span>Download</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="w-full h-[65vh] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 shadow-inner">
+            <iframe *ngIf="receiptPreviewUrl" [src]="receiptPreviewUrl" class="w-full h-full border-0"></iframe>
+            <div *ngIf="!receiptPreviewUrl" class="text-center py-10 text-slate-400 text-xs">
+                Preparing receipt document...
+            </div>
+        </div>
+    </div>
+</app-modal>

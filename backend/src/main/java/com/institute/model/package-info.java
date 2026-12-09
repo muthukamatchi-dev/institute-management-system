@@ -9,6 +9,17 @@
  */
 @FilterDefs({
     @FilterDef(name = "branchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "studentBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "courseBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "programBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "batchBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "questionBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "internalExamBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "externalExamBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "examEntryBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "staffBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "expenseBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
+    @FilterDef(name = "studyMaterialBranchFilter", parameters = @ParamDef(name = "branchId", type = Long.class)),
     @FilterDef(name = "tenantFilter", parameters = @ParamDef(name = "tenantId", type = String.class))
 })
 package com.institute.model;

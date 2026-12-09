@@ -1,5 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { BACKEND_URL } from '../../../environments/environment';
 
 @Component({
   selector: 'app-branding-header',
@@ -40,6 +41,6 @@ export class BrandingHeaderComponent {
     if (!imagePath) return '';
     if (imagePath.startsWith('http')) return imagePath;
     const normalizedPath = imagePath.startsWith('/') ? imagePath.slice(1) : imagePath;
-    return `http://localhost:8081/${normalizedPath}`;
+    return `${BACKEND_URL}/${normalizedPath}`;
   }
 }

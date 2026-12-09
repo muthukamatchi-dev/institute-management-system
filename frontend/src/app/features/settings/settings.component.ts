@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { DataService } from '../../services/data.service';
 import { ThemeService } from '../../services/theme.service';
@@ -11,6 +12,7 @@ import { PlanService } from '../../services/plan.service';
 import { ModalComponent } from '../../shared/ui/modal.component';
 import { GoogleDriveService } from '../../services/gdrive.service';
 import { GDriveImagePipe, GDriveEmbedPipe } from '../../shared/pipes/gdrive.pipe';
+import { BACKEND_URL } from '../../../environments/environment';
 import {
   Student, Course, Batch, FeeRecord, AttendanceRecord, Staff,
   DashboardStats, RecentActivity, QuestionBankItem, StudyMaterial, Expense, Branch
@@ -96,12 +98,16 @@ export class SettingsComponent implements OnInit {
     enablePrograms: true
   };
 
-  // Basic Settings (Scheduling Class, Student/Staff Image storage, Study Material download)
+  // Basic Settings (Scheduling Class, Student/Staff Image storage, Study Material download, Login Settings)
   basicSettings = {
     allowSchedulePastDates: false,
     allowScheduleFutureDates: false,
     studentStaffImageStorageType: 'UPLOAD' as 'UPLOAD' | 'GDRIVE',
-    studentCanDownloadStudyMaterial: true
+    studentCanDownloadStudyMaterial: true,
+    staffAttendanceHalfDayHours: 4,
+    staffAttendanceFullDayHours: 8,
+    allowStudentLogin: false,
+    allowStaffLogin: true
   };
   savingBasicSettings = false;
 
@@ -186,6 +192,21 @@ export class SettingsComponent implements OnInit {
     status: 'active'
   };
 
+  branchSharingSettings = {
+    shareStudents: false,
+    shareCourses: false,
+    sharePrograms: false,
+    shareBatches: false,
+    shareQuestions: false,
+    shareInternalExams: false,
+    shareExternalExams: false,
+    shareExamEntries: false,
+    shareStaff: false,
+    shareExpenses: false,
+    shareStudyMaterial: false
+  };
+  savingBranchSettings = false;
+
   constructor(
     private dataService: DataService,
     private themeService: ThemeService,
@@ -193,14 +214,20 @@ export class SettingsComponent implements OnInit {
     private branchContext: BranchContextService,
     public authService: AuthService,
     public planService: PlanService,
-    public gdriveService: GoogleDriveService
+    public gdriveService: GoogleDriveService,
+    private router: Router
   ) { }
 
   ngOnInit() {
     this.authService.currentUser.subscribe(user => {
       if (this.isStaffOrStudent(user)) {
-        this.activeSection = 'general';
-        this.activePage = 'appearance';
+        const role = (user?.role_name || user?.role || '').trim().toLowerCase();
+        if (role === 'student') {
+          this.router.navigate(['/my-progress']);
+        } else {
+          this.router.navigate(['/staff/my-attendance']);
+        }
+        return;
       }
     });
 
@@ -257,13 +284,58 @@ export class SettingsComponent implements OnInit {
               } else if (parsed.allowStudentDownloadStudyMaterial !== undefined) {
                 this.basicSettings.studentCanDownloadStudyMaterial = parsed.allowStudentDownloadStudyMaterial === true || parsed.allowStudentDownloadStudyMaterial === 1 || parsed.allowStudentDownloadStudyMaterial === '1' || parsed.allowStudentDownloadStudyMaterial === 'true';
               }
+              if (parsed.staffAttendanceHalfDayHours !== undefined) {
+                this.basicSettings.staffAttendanceHalfDayHours = Number(parsed.staffAttendanceHalfDayHours) || 4;
+              }
+              if (parsed.staffAttendanceFullDayHours !== undefined) {
+                this.basicSettings.staffAttendanceFullDayHours = Number(parsed.staffAttendanceFullDayHours) || 8;
+              }
+              if (parsed.allowStudentLogin !== undefined) {
+                this.basicSettings.allowStudentLogin = parsed.allowStudentLogin === true || parsed.allowStudentLogin === 1 || parsed.allowStudentLogin === '1' || parsed.allowStudentLogin === 'true';
+              } else if (s.allow_student_login !== undefined) {
+                this.basicSettings.allowStudentLogin = s.allow_student_login === true || s.allow_student_login === 1 || s.allow_student_login === '1' || s.allow_student_login === 'true';
+              } else {
+                this.basicSettings.allowStudentLogin = false;
+              }
+              if (parsed.allowStaffLogin !== undefined) {
+                this.basicSettings.allowStaffLogin = parsed.allowStaffLogin === true || parsed.allowStaffLogin === 1 || parsed.allowStaffLogin === '1' || parsed.allowStaffLogin === 'true';
+              } else if (s.allow_staff_login !== undefined) {
+                this.basicSettings.allowStaffLogin = s.allow_staff_login === true || s.allow_staff_login === 1 || s.allow_staff_login === '1' || s.allow_staff_login === 'true';
+              } else {
+                this.basicSettings.allowStaffLogin = true;
+              }
             } catch {
               this.basicSettings.allowSchedulePastDates = s.allow_schedule_past_dates == 1 || s.allowSchedulePastDates == 1;
               this.basicSettings.allowScheduleFutureDates = s.allow_schedule_future_dates == 1 || s.allowScheduleFutureDates == 1;
+              this.basicSettings.allowStudentLogin = false;
+              this.basicSettings.allowStaffLogin = true;
             }
           } else {
             this.basicSettings.allowSchedulePastDates = s.allow_schedule_past_dates == 1 || s.allowSchedulePastDates == 1;
             this.basicSettings.allowScheduleFutureDates = s.allow_schedule_future_dates == 1 || s.allowScheduleFutureDates == 1;
+            this.basicSettings.allowStudentLogin = false;
+            this.basicSettings.allowStaffLogin = true;
+          }
+
+          // Branch Sharing Settings load
+          const rawBranch = s.branch_settings || s.branchSettings;
+          if (rawBranch) {
+            try {
+              const bParsed = typeof rawBranch === 'string' ? JSON.parse(rawBranch) : rawBranch;
+              this.branchSharingSettings = {
+                shareStudents: !!bParsed.shareStudents,
+                shareCourses: !!bParsed.shareCourses,
+                sharePrograms: !!bParsed.sharePrograms,
+                shareBatches: !!bParsed.shareBatches,
+                shareQuestions: !!bParsed.shareQuestions,
+                shareInternalExams: !!bParsed.shareInternalExams,
+                shareExternalExams: !!bParsed.shareExternalExams,
+                shareExamEntries: !!bParsed.shareExamEntries,
+                shareStaff: !!bParsed.shareStaff,
+                shareExpenses: !!bParsed.shareExpenses,
+                shareStudyMaterial: !!bParsed.shareStudyMaterial
+              };
+            } catch {}
           }
 
           // SMTP Settings load
@@ -348,16 +420,36 @@ export class SettingsComponent implements OnInit {
     });
   }
 
+  setSmtpEncryption(enc: string) {
+    this.smtpSettings.encryption = enc;
+    const protocol = (enc || '').toUpperCase();
+    if (protocol === 'SSL') {
+      this.smtpSettings.port = 465;
+    } else if (protocol === 'TLS') {
+      this.smtpSettings.port = 587;
+    } else if (protocol === 'NONE') {
+      this.smtpSettings.port = 25;
+    }
+  }
+
   testSmtpConnection() {
     if (!this.smtpSettings.host || !this.smtpSettings.username) {
       this.toastService.warning('Please enter SMTP Host and Username before testing connection');
       return;
     }
     this.testingSmtp = true;
-    setTimeout(() => {
-      this.testingSmtp = false;
-      this.toastService.success(`SMTP parameters verified! Successfully connected to ${this.smtpSettings.host}:${this.smtpSettings.port}`);
-    }, 1500);
+    const recipient = this.smtpSettings.fromEmail || this.smtpSettings.username;
+    this.dataService.testSmtp({ email: recipient }).subscribe({
+      next: (res: any) => {
+        this.testingSmtp = false;
+        this.toastService.success(res?.message || `SMTP parameters verified! Successfully connected to ${this.smtpSettings.host}:${this.smtpSettings.port}`);
+      },
+      error: (err: any) => {
+        this.testingSmtp = false;
+        const msg = err?.error?.message || err?.message || 'SMTP connection failed';
+        this.toastService.error(msg);
+      }
+    });
   }
 
   toggleSchedulePastDates() {
@@ -368,20 +460,34 @@ export class SettingsComponent implements OnInit {
     this.basicSettings.allowScheduleFutureDates = !this.basicSettings.allowScheduleFutureDates;
   }
 
+  toggleStudentLogin() {
+    this.basicSettings.allowStudentLogin = !this.basicSettings.allowStudentLogin;
+  }
+
+  toggleStaffLogin() {
+    this.basicSettings.allowStaffLogin = !this.basicSettings.allowStaffLogin;
+  }
+
   saveBasicSettings() {
     this.savingBasicSettings = true;
     const basicObj = {
       allowPast: !!this.basicSettings.allowSchedulePastDates,
       allowFuture: !!this.basicSettings.allowScheduleFutureDates,
       studentStaffImageStorageType: this.basicSettings.studentStaffImageStorageType || 'UPLOAD',
-      studentCanDownloadStudyMaterial: !!this.basicSettings.studentCanDownloadStudyMaterial
+      studentCanDownloadStudyMaterial: !!this.basicSettings.studentCanDownloadStudyMaterial,
+      staffAttendanceHalfDayHours: Number(this.basicSettings.staffAttendanceHalfDayHours) || 4,
+      staffAttendanceFullDayHours: Number(this.basicSettings.staffAttendanceFullDayHours) || 8,
+      allowStudentLogin: !!this.basicSettings.allowStudentLogin,
+      allowStaffLogin: !!this.basicSettings.allowStaffLogin
     };
     const basicJson = JSON.stringify(basicObj);
     const payload = {
       basic_settings: basicJson,
       basicSettings: basicJson,
       allowPast: basicObj.allowPast ? 1 : 0,
-      allowFuture: basicObj.allowFuture ? 1 : 0
+      allowFuture: basicObj.allowFuture ? 1 : 0,
+      allowStudentLogin: basicObj.allowStudentLogin ? 1 : 0,
+      allowStaffLogin: basicObj.allowStaffLogin ? 1 : 0
     };
 
     this.dataService.saveSettings(payload).subscribe({
@@ -390,6 +496,10 @@ export class SettingsComponent implements OnInit {
         this.basicSettings.allowSchedulePastDates = basicObj.allowPast;
         this.basicSettings.allowScheduleFutureDates = basicObj.allowFuture;
         this.basicSettings.studentCanDownloadStudyMaterial = basicObj.studentCanDownloadStudyMaterial;
+        this.basicSettings.staffAttendanceHalfDayHours = basicObj.staffAttendanceHalfDayHours;
+        this.basicSettings.staffAttendanceFullDayHours = basicObj.staffAttendanceFullDayHours;
+        this.basicSettings.allowStudentLogin = basicObj.allowStudentLogin;
+        this.basicSettings.allowStaffLogin = basicObj.allowStaffLogin;
         this.toastService.success('Basic settings saved successfully!');
       },
       error: (err: any) => {
@@ -415,11 +525,17 @@ export class SettingsComponent implements OnInit {
     this.activeSection = s;
     if (defaultPage) this.activePage = defaultPage;
     else this.activePage = s === 'general' ? 'overview' : 'institute-profile';
+    if (this.activePage === 'branches') {
+      this.loadBranches();
+    }
   }
 
   setPage(p: string) {
     if (this.isStaffOrStudent(this.authService.currentUserValue) && p !== 'appearance') return;
     this.activePage = p;
+    if (p === 'branches') {
+      this.loadBranches();
+    }
   }
 
   updatePreview(type: 'student' | 'staff' | 'course') {
@@ -604,8 +720,12 @@ export class SettingsComponent implements OnInit {
     this.dataService.saveSettings(payload).subscribe({
       next: () => {
         this.saveStatus = 'saved';
+        if (enableMultipleBranches) {
+          sessionStorage.removeItem('branchExplicitlyAll');
+          localStorage.removeItem('selectedBranchId');
+        }
         this.toastService.success('Advanced settings saved! Reloading...');
-        setTimeout(() => window.location.reload(), 1500);
+        setTimeout(() => window.location.reload(), 1200);
       },
       error: () => {
         this.saveStatus = 'error';
@@ -690,8 +810,13 @@ export class SettingsComponent implements OnInit {
 
   // Branch Management Methods
   loadBranches() {
-    this.dataService.getBranches().subscribe(branches => {
-      this.branches = branches;
+    this.dataService.getBranches().subscribe({
+      next: branches => {
+        this.branches = branches || [];
+      },
+      error: err => {
+        console.error('Failed to load branches', err);
+      }
     });
   }
 
@@ -770,10 +895,26 @@ export class SettingsComponent implements OnInit {
     }
   }
 
+  saveBranchSharingSettings() {
+    this.savingBranchSettings = true;
+    this.dataService.saveSettings({
+      branch_settings: JSON.stringify(this.branchSharingSettings)
+    }).subscribe({
+      next: () => {
+        this.savingBranchSettings = false;
+        this.toastService.success('Branch sharing preferences saved successfully!');
+      },
+      error: () => {
+        this.savingBranchSettings = false;
+        this.toastService.error('Failed to save branch sharing preferences');
+      }
+    });
+  }
+
   getImageUrl(imagePath: string | undefined): string {
     if (!imagePath) return '';
     if (imagePath.startsWith('http')) return imagePath;
     const normalizedPath = imagePath.startsWith('/') ? imagePath.slice(1) : imagePath;
-    return `http://localhost:8081/${normalizedPath}`;
+    return `${BACKEND_URL}/${normalizedPath}`;
   }
 }

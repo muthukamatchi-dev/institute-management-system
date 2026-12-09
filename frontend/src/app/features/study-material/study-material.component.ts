@@ -12,6 +12,7 @@ import { ToastService } from '../../services/toast.service';
 import { CustomFieldsRendererComponent } from '../../shared/ui/custom-fields-renderer.component';
 import { ViewChild } from '@angular/core';
 import { GDriveEmbedPipe } from '../../shared/pipes/gdrive.pipe';
+import { BACKEND_URL } from '../../../environments/environment';
 
 @Component({
   selector: 'app-study-material',
@@ -421,7 +422,7 @@ export class StudyMaterialComponent implements OnInit {
 
     // Local file path — open from backend server
     const normalizedUrl = clean.startsWith('/') ? clean.slice(1) : clean;
-    const fullUrl = clean.startsWith('http') ? clean : `http://localhost:8081/${normalizedUrl}`;
+    const fullUrl = clean.startsWith('http') ? clean : `${BACKEND_URL}/${normalizedUrl}`;
     window.open(fullUrl, '_blank');
   }
 }

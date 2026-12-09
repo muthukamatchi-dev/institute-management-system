@@ -65,7 +65,7 @@
       <div *ngFor="let sa of dayBookData?.staffAttendance" class="p-2.5 bg-slate-50 dark:bg-slate-900 rounded-xl text-xs flex justify-between items-center">
         <div>
           <p class="font-bold text-slate-800 dark:text-white">{{ sa.staffName }}</p>
-          <p class="text-[10px] text-slate-400">In: {{ formatTime12(sa.loginTime) }}</p>
+          <p class="text-[10px] text-slate-400">🌅 {{ formatTime12(sa.loginTime) }} • 🌆 {{ formatTime12(sa.logoutTime) }}</p>
         </div>
         <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded">Active</span>
       </div>
@@ -81,7 +81,11 @@
             {{ item.startTime }} - {{ item.endTime }}
           </span>
         </div>
-        <p class="text-[11px] text-slate-500">Instructor: {{ item.staffName || 'Instructor' }}</p>
+        <p class="text-[11px] text-slate-500">
+          Batch: <span class="text-slate-700 dark:text-slate-300">{{ item.batchName || 'N/A' }}</span>
+          <span *ngIf="item.studentName"> (Student: {{ item.studentName }})</span>
+          • 👨‍🏫 {{ item.staffName || 'Instructor' }}
+        </p>
       </div>
       <div *ngIf="!dayBookData?.scheduledClasses?.length" class="text-center py-4 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl font-semibold">
         No classes scheduled for this date.

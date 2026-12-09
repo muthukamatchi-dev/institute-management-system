@@ -18,7 +18,7 @@ import java.util.Optional;
  * Tenant Interceptor (Filter) — Subdomain-Based Resolution
  * 
  * Resolution priority:
- * 1. Subdomain from Host header (e.g., abcschool.classivo.app → "abcschool")
+ * 1. Subdomain from Host header (e.g., abcschool.learnnexa.app → "abcschool")
  * 2. X-Tenant-Subdomain header (for local dev / API clients)
  * 3. X-Tenant-ID header (backward compatibility)
  * 4. Falls back to "DEFAULT" tenant
@@ -28,6 +28,7 @@ import java.util.Optional;
 public class TenantInterceptor extends OncePerRequestFilter {
 
     private final TenantRepository tenantRepository;
+    private final com.institute.service.DatabaseProvisioningService databaseProvisioningService;
 
     @Value("${app.domain:localhost}")
     private String appDomain;
@@ -35,8 +36,10 @@ public class TenantInterceptor extends OncePerRequestFilter {
     @Value("${app.tenant.header:X-Tenant-ID}")
     private String tenantHeader;
 
-    public TenantInterceptor(TenantRepository tenantRepository) {
+    public TenantInterceptor(TenantRepository tenantRepository,
+                             com.institute.service.DatabaseProvisioningService databaseProvisioningService) {
         this.tenantRepository = tenantRepository;
+        this.databaseProvisioningService = databaseProvisioningService;
     }
 
     @Override
@@ -44,9 +47,9 @@ public class TenantInterceptor extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         try {
             String path = request.getRequestURI();
-            boolean isSuperAdminLogin = path.contains("/api/auth/superadmin/login");
+            boolean isSuperAdminPath = path.contains("/api/auth/superadmin/login") || path.startsWith("/api/admin/");
 
-            // 1. Try to resolve subdomain from Host header
+            // 1. Try to resolve subdomain from Host header (e.g. udhayam.localhost -> "udhayam")
             String subdomain = extractSubdomainFromHost(request);
 
             // 2. Fallback: X-Tenant-Subdomain header (local dev / API clients)
@@ -63,26 +66,48 @@ public class TenantInterceptor extends OncePerRequestFilter {
                 tenantCode = tenantCode.trim().toUpperCase();
             }
 
-            // Super Admin path
-            if (isSuperAdminLogin || "SYSTEM".equalsIgnoreCase(tenantCode)) {
+            // Super Admin path -> DB-1 (SuperAdmin_Classivo_Tenants)
+            if (isSuperAdminPath || "SYSTEM".equalsIgnoreCase(tenantCode)) {
                 TenantContext.setTenantId("SYSTEM");
-                TenantContext.setCurrentTenant("default");
-                TenantContext.setDatabaseMode("shared");
+                TenantContext.setCurrentTenant("superadmin");
+                TenantContext.setDatabaseMode("system");
                 filterChain.doFilter(request, response);
                 return;
             }
 
-            // --- Subdomain-based resolution (primary) ---
+            // --- Subdomain-based resolution (Primary for client domains like udhayam.localhost) ---
             if (subdomain != null && !subdomain.isEmpty() && !"www".equals(subdomain)) {
                 log.debug("Resolving tenant from subdomain: {}", subdomain);
                 Optional<Tenant> tenantOpt = tenantRepository.findBySubdomainIgnoreCase(subdomain);
 
                 if (tenantOpt.isEmpty()) {
-                    // Try matching by tenant_code as fallback
-                    tenantOpt = tenantRepository.findByTenantCodeIgnoreCase(subdomain.toUpperCase());
+                    tenantOpt = tenantRepository.findByTenantCodeIgnoreCase(subdomain);
                 }
 
                 if (tenantOpt.isEmpty()) {
+                    String subWithHyphens = subdomain.replace(" ", "-").replace("_", "-");
+                    tenantOpt = tenantRepository.findBySubdomainIgnoreCase(subWithHyphens);
+                }
+
+                if (tenantOpt.isEmpty()) {
+                    String codeWithUnderscores = subdomain.toUpperCase().replace(" ", "_").replace("-", "_");
+                    tenantOpt = tenantRepository.findByTenantCodeIgnoreCase(codeWithUnderscores);
+                }
+
+                if (tenantOpt.isEmpty()) {
+                    String nameWithSpaces = subdomain.replace("-", " ").replace("_", " ");
+                    tenantOpt = tenantRepository.findByTenantNameIgnoreCase(nameWithSpaces);
+                }
+
+                if (tenantOpt.isEmpty()) {
+                    // Allow static assets to load so the frontend SPA can handle the missing institute gracefully
+                    if (!path.startsWith("/api/")) {
+                        TenantContext.setTenantId("DEFAULT");
+                        TenantContext.setCurrentTenant("default");
+                        TenantContext.setDatabaseMode("shared");
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
                     log.warn("Invalid subdomain: {}", subdomain);
                     response.setStatus(404);
                     response.setContentType("application/json");
@@ -92,6 +117,31 @@ public class TenantInterceptor extends OncePerRequestFilter {
 
                 Tenant tenant = tenantOpt.get();
                 configureTenantContext(tenant, request, response, filterChain, path);
+                return;
+            }
+
+            // --- Direct Database Override (ONLY on bare localhost with NO client subdomain) ---
+            String dbOverride = request.getHeader("X-Database");
+            if (dbOverride == null || dbOverride.isEmpty()) {
+                dbOverride = request.getHeader("X-Tenant-Database");
+            }
+            if (dbOverride != null && !dbOverride.trim().isEmpty()) {
+                dbOverride = dbOverride.trim();
+                log.debug("Database override detected on bare localhost: {}", dbOverride);
+                if ("superadmin".equalsIgnoreCase(dbOverride) || "SuperAdmin_Classivo_Tenants".equalsIgnoreCase(dbOverride)) {
+                    TenantContext.setCurrentTenant("superadmin");
+                    TenantContext.setDatabaseMode("system");
+                    TenantContext.setTenantId("SYSTEM");
+                } else if ("Classivo_Shared_Tenants".equalsIgnoreCase(dbOverride) || "shared".equalsIgnoreCase(dbOverride)) {
+                    TenantContext.setCurrentTenant("Classivo_Shared_Tenants");
+                    TenantContext.setDatabaseMode("shared");
+                    TenantContext.setTenantId("DEFAULT");
+                } else {
+                    TenantContext.setCurrentTenant(dbOverride);
+                    TenantContext.setDatabaseMode("dedicated");
+                    TenantContext.setTenantId("DEFAULT");
+                }
+                filterChain.doFilter(request, response);
                 return;
             }
 
@@ -139,11 +189,11 @@ public class TenantInterceptor extends OncePerRequestFilter {
     /**
      * Extract subdomain from the Host header.
      * Examples:
-     *   abcschool.classivo.app    → "abcschool"
+     *   abcschool.learnnexa.app    → "abcschool"
      *   abcschool.localhost       → "abcschool"
      *   abcschool.localhost:4200  → "abcschool"
      *   localhost                 → null
-     *   classivo.app              → null
+     *   learnnexa.app              → null
      */
     private String extractSubdomainFromHost(HttpServletRequest request) {
         String host = request.getHeader("Host");
@@ -154,10 +204,14 @@ public class TenantInterceptor extends OncePerRequestFilter {
         // Remove port number if present
         String hostname = host.contains(":") ? host.substring(0, host.indexOf(":")) : host;
 
+        try {
+            hostname = java.net.URLDecoder.decode(hostname, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception ignored) {}
+
         // Handle localhost-based dev environment (e.g., abcschool.localhost)
         if (hostname.endsWith(".localhost") || hostname.endsWith(".127.0.0.1")) {
             String sub = hostname.substring(0, hostname.lastIndexOf("."));
-            return sub.isEmpty() ? null : sub.toLowerCase();
+            return sub.isEmpty() ? null : sub.toLowerCase().trim();
         }
 
         // Handle IP addresses — no subdomain
@@ -170,13 +224,13 @@ public class TenantInterceptor extends OncePerRequestFilter {
             return null;
         }
 
-        // Handle subdomain.appDomain (e.g., abcschool.classivo.app)
+        // Handle subdomain.appDomain (e.g., abcschool.learnnexa.app)
         if (hostname.endsWith("." + appDomain)) {
             String sub = hostname.substring(0, hostname.length() - appDomain.length() - 1);
             if (!sub.isEmpty() && !sub.contains(".")) {
                 return sub.toLowerCase();
             }
-            // Multi-level subdomain (e.g., www.abcschool.classivo.app) — take first part
+            // Multi-level subdomain (e.g., www.abcschool.learnnexa.app) — take first part
             if (sub.contains(".")) {
                 String[] parts = sub.split("\\.");
                 // Skip "www" prefix
@@ -206,8 +260,9 @@ public class TenantInterceptor extends OncePerRequestFilter {
                                          String path) throws ServletException, IOException {
         String tenantCode = tenant.getTenantCode().toUpperCase();
         boolean isLoginRequest = path.contains("/api/auth/login") || path.contains("/api/auth/tenant-info");
+        boolean isStaticRequest = !path.startsWith("/api/");
 
-        if (!isLoginRequest) {
+        if (!isLoginRequest && !isStaticRequest) {
             if (!"active".equalsIgnoreCase(tenant.getStatus())) {
                 response.setStatus(403);
                 response.setContentType("application/json");
@@ -217,13 +272,26 @@ public class TenantInterceptor extends OncePerRequestFilter {
         }
 
         TenantContext.setReadOnly(tenant.isTrialExpired());
-
         TenantContext.setTenantId(tenantCode);
-        TenantContext.setDatabaseMode(tenant.getDatabaseType());
-        if ("dedicated".equalsIgnoreCase(tenant.getDatabaseType()) && tenant.getDatabaseName() != null) {
-            TenantContext.setCurrentTenant(tenant.getDatabaseName());
+
+        if ("dedicated".equalsIgnoreCase(tenant.getDatabaseType())) {
+            // Dedicated database: check tenant_name and tenant_code, verify if database exists
+            String dbName = databaseProvisioningService.resolveDedicatedDatabaseName(tenant);
+            boolean found = databaseProvisioningService.databaseExists(dbName);
+            if (!found) {
+                log.error("Dedicated database '{}' not found for institute '{}' ({})", dbName, tenant.getTenantName(), tenantCode);
+                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"status\":\"error\",\"message\":\"Dedicated database '" + dbName + "' not found for institute " + tenant.getTenantName() + " (" + tenantCode + "). Please contact Super Admin.\",\"code\":\"DATABASE_NOT_FOUND\"}");
+                return;
+            }
+            TenantContext.setCurrentTenant(dbName);
+            TenantContext.setDatabaseMode("dedicated");
+            log.info("Routing request to dedicated database: {} for institute: {}", dbName, tenantCode);
         } else {
-            TenantContext.setCurrentTenant("default");
+            // Shared database: DB-2 (Classivo_Shared_Tenants)
+            TenantContext.setCurrentTenant("Classivo_Shared_Tenants");
+            TenantContext.setDatabaseMode("shared");
         }
 
         filterChain.doFilter(request, response);

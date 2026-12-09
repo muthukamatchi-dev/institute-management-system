@@ -17,5 +17,11 @@ public interface InstituteSettingRepository extends JpaRepository<InstituteSetti
     @Query(value = "UPDATE institute_settings SET tenant_id = :tenantId WHERE tenant_id = 'default' OR tenant_id = 'DEFAULT'", nativeQuery = true)
     void fixLegacyTenants(@Param("tenantId") String tenantId);
 
-    java.util.Optional<InstituteSetting> findByTenantId(String tenantId);
+    java.util.List<InstituteSetting> findAllByTenantId(String tenantId);
+
+    java.util.Optional<InstituteSetting> findFirstByTenantIdOrderByIdAsc(String tenantId);
+
+    default java.util.Optional<InstituteSetting> findByTenantId(String tenantId) {
+        return findFirstByTenantIdOrderByIdAsc(tenantId);
+    }
 }

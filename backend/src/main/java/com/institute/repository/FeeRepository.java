@@ -17,4 +17,7 @@ public interface FeeRepository extends JpaRepository<Fee, Long> {
 
     @Query("SELECT COALESCE(SUM(f.paidAmount), 0) FROM Fee f")
     BigDecimal sumAllPaidAmounts();
+
+    @Query("SELECT COALESCE(SUM(f.balanceAmount), 0) FROM Fee f")
+    BigDecimal sumAllBalanceAmounts();
 }

@@ -87,6 +87,31 @@ export class ExternalExamComponent implements OnInit {
         this.router.navigate(['/exams/external/results', submission.id], { queryParams: { mode: 'edit' } });
     }
 
+    isConverting = false;
+
+    convertToExamEntry() {
+        if (!this.selectedExam) return;
+        this.isConverting = true;
+        this.dataService.convertExamToEntry(this.selectedExam.id, 'external').subscribe({
+            next: (res: any) => {
+                this.isConverting = false;
+                this.toastService.success(`External exam converted to Exam Entries! (${res?.student_count || 0} student score(s) recorded)`);
+                this.isResultsModalOpen = false;
+                this.router.navigate(['/exams/entries'], {
+                    queryParams: {
+                        course_id: this.selectedExam.course_id || res?.course_id,
+                        entry_id: res?.entry_id
+                    }
+                });
+            },
+            error: (err: any) => {
+                this.isConverting = false;
+                console.error(err);
+                this.toastService.error(err?.error?.message || 'Failed to convert exam to exam entries.');
+            }
+        });
+    }
+
 
     newExam: any = this.resetExam();
     newParticipant: any = { name: '', email: '', password: '' };

@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { DataService } from '../../../services/data.service';
 import { Course, Batch, Student } from '../../../models';
 import { ModalComponent } from '../../../shared/ui/modal.component';
@@ -53,7 +54,9 @@ export class ExamEntriesComponent implements OnInit {
 
     constructor(
         private dataService: DataService,
-        private toastService: ToastService
+        private toastService: ToastService,
+        private route: ActivatedRoute,
+        private router: Router
     ) { }
 
     ngOnInit() {
@@ -61,10 +64,24 @@ export class ExamEntriesComponent implements OnInit {
     }
 
     loadInitialData() {
+        const queryCourseId = this.route.snapshot.queryParams['course_id'];
+        const queryEntryId = this.route.snapshot.queryParams['entry_id'];
+
         this.dataService.getCourses().subscribe(res => {
             this.courses = res;
             if (this.courses.length > 0) {
-                this.selectCourse(this.courses[0]);
+                let targetCourse = this.courses[0];
+                if (queryCourseId) {
+                    const found = this.courses.find(c => String(c.id) === String(queryCourseId));
+                    if (found) targetCourse = found;
+                }
+                this.selectCourse(targetCourse);
+
+                if (queryEntryId) {
+                    setTimeout(() => {
+                        this.viewEntry({ id: queryEntryId });
+                    }, 150);
+                }
             }
         });
         this.dataService.getBatches().subscribe(res => this.batches = res);
@@ -87,7 +104,8 @@ export class ExamEntriesComponent implements OnInit {
             subject: '',
             exam_date: new Date().toISOString().substring(0, 16),
             total_marks: 100,
-            question_count: 5
+            question_count: 5,
+            has_signature_column: false
         };
     }
 
@@ -165,7 +183,8 @@ export class ExamEntriesComponent implements OnInit {
                 subject: details.subject,
                 exam_date: details.exam_date ? details.exam_date.substring(0, 16) : '',
                 total_marks: details.total_marks,
-                question_count: details.question_count
+                question_count: details.question_count,
+                has_signature_column: !!details.has_signature_column
             };
 
             // Parse batches
@@ -515,6 +534,7 @@ export class ExamEntriesComponent implements OnInit {
             question_count: this.newEntry.question_count,
             question_marks: JSON.stringify(this.questionMaxMarks),
             batches: JSON.stringify(selectedBatches),
+            has_signature_column: this.newEntry.has_signature_column ? 1 : 0,
             results: resultsPayload
         };
 
@@ -535,69 +555,206 @@ export class ExamEntriesComponent implements OnInit {
         return index;
     }
 
-    exportToPDF() {
-        if (!this.selectedEntry) return;
-        const doc = new jsPDF('l', 'mm', 'a4') as any;
-        
-        // Define headers
-        const qHeaders = this.selectedEntry.parsedQuestionMarks.map((m: any, i: number) => `Q${i + 1} (${m})`);
-        const headers = ['Reg #', 'Student Name', ...qHeaders, 'Total', 'Remarks'];
+    openExportDropdown: 'excel' | 'pdf' | null = null;
 
-        // Map data rows
-        const data = this.selectedEntry.results.map((res: any) => [
-            String(res.reg_number || '-'),
-            String(res.student_name || ''),
-            ...res.parsedScores.map((score: any) => String(score)),
-            `${res.total_marks_obtained} / ${this.selectedEntry.total_marks}`,
-            String(res.remarks || '-')
-        ]);
-
-        const title = `OFFLINE EXAM MARKS: ${this.selectedEntry.title}`;
-        ExportHelper.addPDFHeader(doc, this.regSettings, title).then(startY => {
-            // Draw basic exam info summary in PDF
-            doc.setFontSize(10);
-            doc.setFont('helvetica', 'normal');
-            doc.setTextColor(71, 85, 105); // slate-600
-            const examInfo = `Course: ${this.selectedEntry.course_name}  |  Subject: ${this.selectedEntry.subject || '-'}  |  Date: ${new Date(this.selectedEntry.exam_date).toLocaleString()}  |  Total Marks: ${this.selectedEntry.total_marks}`;
-            doc.text(examInfo, 14, startY);
-
-            autoTable(doc, {
-                startY: startY + 6,
-                head: [headers],
-                body: data,
-                theme: 'striped',
-                headStyles: { fillColor: [79, 70, 229] }
-            });
-
-            const filename = `Exam_Marks_${this.selectedEntry.title.replace(/\s+/g, '_')}.pdf`;
-            doc.save(filename);
-        });
+    toggleExportDropdown(type: 'excel' | 'pdf', event?: Event) {
+        if (event) {
+            event.stopPropagation();
+        }
+        this.openExportDropdown = this.openExportDropdown === type ? null : type;
     }
 
-    exportToExcel() {
-        if (!this.selectedEntry) return;
+    closeExportDropdown() {
+        this.openExportDropdown = null;
+    }
 
-        // Map data rows to JSON format for sheet conversion
-        const rawData = this.selectedEntry.results.map((res: any) => {
-            const row: any = {
-                'Reg Number': res.reg_number,
-                'Student Name': res.student_name,
-            };
-            // Add individual question marks columns
-            this.selectedEntry.parsedQuestionMarks.forEach((m: any, i: number) => {
-                row[`Q${i + 1} Max(${m})`] = res.parsedScores[i] ?? 0;
+    @HostListener('document:click', ['$event'])
+    onDocumentClick(event: MouseEvent) {
+        const target = event.target as HTMLElement | null;
+        if (!target) return;
+        if (!target.closest('.export-menu-container')) {
+            this.openExportDropdown = null;
+        }
+    }
+
+    exportToPDF(type: 'student' | 'questions' = 'student') {
+        if (!this.selectedEntry) {
+            this.toastService.warning('No exam entry selected to export');
+            return;
+        }
+        this.closeExportDropdown();
+        const hasSig = !!this.selectedEntry.has_signature_column;
+
+        if (type === 'student') {
+            // 1. Per Student ScoreSheet: Reg Number | Student Name | Total Marks | Remarks | [Student Signature]
+            const doc = new jsPDF('p', 'mm', 'a4') as any;
+            const headers = ['Reg Number', 'Student Name', 'Total Marks', 'Remarks'];
+            if (hasSig) {
+                headers.push('Student Signature');
+            }
+
+            const data = (this.selectedEntry.results || []).map((res: any) => {
+                const row = [
+                    String(res.reg_number || '-'),
+                    String(res.student_name || ''),
+                    `${res.total_marks_obtained ?? 0} / ${this.selectedEntry.total_marks}`,
+                    String(res.remarks || '-')
+                ];
+                if (hasSig) {
+                    row.push(''); // Blank for student signature after print
+                }
+                return row;
             });
-            row['Total Marks Obtained'] = `${res.total_marks_obtained} / ${this.selectedEntry.total_marks}`;
-            row['Remarks'] = res.remarks || '';
-            return row;
-        });
 
-        const title = `OFFLINE EXAM MARKS: ${this.selectedEntry.title}`;
-        const ws = ExportHelper.addExcelHeader(rawData, this.regSettings, title);
-        const wb: XLSX.WorkBook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'Scoresheet');
-        
-        const filename = `Exam_Marks_${this.selectedEntry.title.replace(/\s+/g, '_')}.xlsx`;
-        XLSX.writeFile(wb, filename);
+            const title = `OFFLINE EXAM - STUDENT SCORESHEET: ${this.selectedEntry.title}`;
+            ExportHelper.addPDFHeader(doc, this.regSettings, title).then(startY => {
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(71, 85, 105);
+                const examDateStr = this.selectedEntry.exam_date ? new Date(this.selectedEntry.exam_date).toLocaleDateString() : '-';
+                const examInfo = `Course: ${this.selectedEntry.course_name || '-'}  |  Subject: ${this.selectedEntry.subject || '-'}  |  Date: ${examDateStr}  |  Total Marks: ${this.selectedEntry.total_marks}`;
+                doc.text(examInfo, 14, startY);
+
+                const colStyles: any = hasSig ? {
+                    0: { cellWidth: 35 },
+                    1: { cellWidth: 55 },
+                    2: { cellWidth: 30, halign: 'center' },
+                    3: { cellWidth: 30, halign: 'center' },
+                    4: { cellWidth: 35, halign: 'center' }
+                } : {
+                    0: { cellWidth: 40 },
+                    1: { cellWidth: 70 },
+                    2: { cellWidth: 40, halign: 'center' },
+                    3: { cellWidth: 35, halign: 'center' }
+                };
+
+                autoTable(doc, {
+                    startY: startY + 6,
+                    head: [headers],
+                    body: data,
+                    theme: 'striped',
+                    headStyles: { fillColor: [225, 29, 72] }, // Rose-600
+                    styles: { fontSize: 9, cellPadding: 3 },
+                    columnStyles: colStyles
+                });
+
+                const filename = `Exam_ScoreSheet_Student_${this.selectedEntry.title.replace(/\s+/g, '_')}.pdf`;
+                doc.save(filename);
+                this.toastService.success('Per Student ScoreSheet PDF exported');
+            });
+        } else {
+            // 2. Per Student and Questions ScoreSheet: Reg Number | Student Name | Questions | Total Marks | Remarks | [Student Signature]
+            const doc = new jsPDF('l', 'mm', 'a4') as any;
+            const qHeaders = (this.selectedEntry.parsedQuestionMarks || []).map((m: any, i: number) => `Q${i + 1} (${m})`);
+            const headers = ['Reg Number', 'Student Name', ...qHeaders, 'Total Marks', 'Remarks'];
+            if (hasSig) {
+                headers.push('Student Signature');
+            }
+
+            const data = (this.selectedEntry.results || []).map((res: any) => {
+                const row = [
+                    String(res.reg_number || '-'),
+                    String(res.student_name || ''),
+                    ...(res.parsedScores || []).map((score: any) => String(score ?? 0)),
+                    `${res.total_marks_obtained ?? 0} / ${this.selectedEntry.total_marks}`,
+                    String(res.remarks || '-')
+                ];
+                if (hasSig) {
+                    row.push(''); // Blank for signature after print
+                }
+                return row;
+            });
+
+            const title = `OFFLINE EXAM - QUESTIONS SCORESHEET: ${this.selectedEntry.title}`;
+            ExportHelper.addPDFHeader(doc, this.regSettings, title).then(startY => {
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(71, 85, 105);
+                const examDateStr = this.selectedEntry.exam_date ? new Date(this.selectedEntry.exam_date).toLocaleDateString() : '-';
+                const examInfo = `Course: ${this.selectedEntry.course_name || '-'}  |  Subject: ${this.selectedEntry.subject || '-'}  |  Date: ${examDateStr}  |  Total Marks: ${this.selectedEntry.total_marks}`;
+                doc.text(examInfo, 14, startY);
+
+                autoTable(doc, {
+                    startY: startY + 6,
+                    head: [headers],
+                    body: data,
+                    theme: 'striped',
+                    headStyles: { fillColor: [225, 29, 72] },
+                    styles: { fontSize: 8, cellPadding: 2.5 }
+                });
+
+                const filename = `Exam_ScoreSheet_Questions_${this.selectedEntry.title.replace(/\s+/g, '_')}.pdf`;
+                doc.save(filename);
+                this.toastService.success('Per Student & Questions ScoreSheet PDF exported');
+            });
+        }
+    }
+
+    exportToExcel(type: 'student' | 'questions' = 'student') {
+        if (!this.selectedEntry) {
+            this.toastService.warning('No exam entry selected to export');
+            return;
+        }
+        this.closeExportDropdown();
+        const hasSig = !!this.selectedEntry.has_signature_column;
+
+        if (type === 'student') {
+            // 1. Per Student ScoreSheet: Reg Number | Student Name | Total Marks | Remarks | [Student Signature]
+            const rawData = (this.selectedEntry.results || []).map((res: any) => {
+                const row: any = {
+                    'Reg Number': res.reg_number || '-',
+                    'Student Name': res.student_name || '',
+                    'Total Marks': `${res.total_marks_obtained ?? 0} / ${this.selectedEntry.total_marks}`,
+                    'Remarks': res.remarks || ''
+                };
+                if (hasSig) {
+                    row['Student Signature'] = '';
+                }
+                return row;
+            });
+
+            const title = `OFFLINE EXAM - STUDENT SCORESHEET: ${this.selectedEntry.title}`;
+            const ws = ExportHelper.addExcelHeader(rawData, this.regSettings, title);
+            const wb: XLSX.WorkBook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Student ScoreSheet');
+
+            const filename = `Exam_ScoreSheet_Student_${this.selectedEntry.title.replace(/\s+/g, '_')}.xlsx`;
+            XLSX.writeFile(wb, filename);
+            this.toastService.success('Per Student ScoreSheet Excel exported');
+        } else {
+            // 2. Per Student and Questions ScoreSheet: Reg Number | Student Name | Questions | Total Marks | Remarks | [Student Signature]
+            const rawData = (this.selectedEntry.results || []).map((res: any) => {
+                const row: any = {
+                    'Reg Number': res.reg_number || '-',
+                    'Student Name': res.student_name || '',
+                };
+                (this.selectedEntry.parsedQuestionMarks || []).forEach((m: any, i: number) => {
+                    row[`Q${i + 1} (${m})`] = (res.parsedScores && res.parsedScores[i] !== undefined) ? res.parsedScores[i] : 0;
+                });
+                row['Total Marks'] = `${res.total_marks_obtained ?? 0} / ${this.selectedEntry.total_marks}`;
+                row['Remarks'] = res.remarks || '';
+                if (hasSig) {
+                    row['Student Signature'] = '';
+                }
+                return row;
+            });
+
+            const title = `OFFLINE EXAM - QUESTIONS SCORESHEET: ${this.selectedEntry.title}`;
+            const ws = ExportHelper.addExcelHeader(rawData, this.regSettings, title);
+            const wb: XLSX.WorkBook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Questions ScoreSheet');
+
+            const filename = `Exam_ScoreSheet_Questions_${this.selectedEntry.title.replace(/\s+/g, '_')}.xlsx`;
+            XLSX.writeFile(wb, filename);
+            this.toastService.success('Per Student & Questions ScoreSheet Excel exported');
+        }
+    }
+
+    printScoreSheet() {
+        if (!this.selectedEntry) {
+            this.toastService.warning('No exam entry selected to print');
+            return;
+        }
+        window.print();
     }
 }

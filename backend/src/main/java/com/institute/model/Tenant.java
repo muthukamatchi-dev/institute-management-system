@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
  * This table lives in the MASTER database and is queried BEFORE tenant routing.
  */
 @Entity
-@Table(name = "tenants")
+@Table(name = "tenants", catalog = "superadmin_classivo_tenants")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -118,9 +118,14 @@ public class Tenant {
      * Shared tenants → shared DB; dedicated tenants → their own DB.
      */
     public String getEffectiveDatabaseName() {
-        if ("dedicated".equalsIgnoreCase(databaseType) && databaseName != null) {
-            return databaseName;
+        if ("dedicated".equalsIgnoreCase(databaseType)) {
+            if (databaseName != null && !databaseName.isBlank()) {
+                return databaseName;
+            }
+            String cleanName = tenantName != null ? tenantName.trim().toLowerCase().replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "") : "tenant";
+            String cleanCode = tenantCode != null ? tenantCode.trim().replaceAll("[^A-Za-z0-9]+", "_").replaceAll("^_+|_+$", "") : "code";
+            return (cleanName + "_" + cleanCode).toLowerCase();
         }
-        return "default"; // shared tenants all use the default/shared DB
+        return "Classivo_Shared_Tenants"; // shared tenants all use Classivo_Shared_Tenants
     }
 }

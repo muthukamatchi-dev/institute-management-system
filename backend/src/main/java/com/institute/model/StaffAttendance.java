@@ -14,7 +14,7 @@ import java.time.LocalDate;
 @Builder
 @EntityListeners(BranchEntityListener.class)
 @Filters({
-    @Filter(name = "branchFilter", condition = "(branch_id = :branchId OR branch_id IS NULL)"),
+    @Filter(name = "staffBranchFilter", condition = "(branch_id = :branchId OR branch_id IS NULL)"),
     @Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 })
 public class StaffAttendance {

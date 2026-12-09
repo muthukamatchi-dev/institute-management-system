@@ -324,6 +324,15 @@ public class ExamsController {
         return ResponseEntity.ok(ApiResponse.success(null, "Exam entry deleted"));
     }
 
+    @PostMapping("/convert_to_entry")
+    public ResponseEntity<ApiResponse> convertExamToEntry(@RequestBody Map<String, Object> body, Authentication auth) {
+        Long examId = Long.valueOf(body.get("exam_id").toString());
+        String examType = body.getOrDefault("exam_type", "internal").toString();
+        Map<String, Object> details = (Map<String, Object>) auth.getPrincipal();
+        Map<String, Object> result = examsService.convertExamToEntry(examId, examType, details);
+        return ResponseEntity.ok(ApiResponse.success(result, "Exam converted to exam entries successfully"));
+    }
+
     @PostMapping("/parse_doc")
     public ResponseEntity<ApiResponse> parseQuestionDoc(@RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
         if (file.isEmpty()) {

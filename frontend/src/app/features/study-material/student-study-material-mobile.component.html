@@ -1,30 +1,127 @@
 <!-- Mobile Student Study Material Template -->
-<div class="m-student-study-material p-3 pb-24 space-y-4">
-  <div>
-    <h2 class="text-xl font-bold text-slate-800 dark:text-white">My Learning Material</h2>
-    <p class="text-xs text-slate-500">Access notes & course resources</p>
+<div class="m-student-study-material p-4 pb-28 space-y-4 bg-slate-950 min-h-screen text-slate-100">
+
+  <!-- Header Banner -->
+  <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600 to-indigo-800 p-5 text-white shadow-xl">
+    <div class="relative z-10 flex items-center justify-between">
+      <div class="space-y-1">
+        <span class="inline-block px-2.5 py-0.5 bg-white/20 rounded-full text-[9px] font-black uppercase tracking-wider">
+          Student Academic Vault
+        </span>
+        <h1 class="text-xl font-black tracking-tight">Curated Resources</h1>
+        <p class="text-xs text-primary-100/80">Assignments, notes & syllabus documents</p>
+      </div>
+      <div class="text-right">
+        <span class="text-3xl font-black block">{{ materials.length }}</span>
+        <span class="text-[9px] font-bold uppercase tracking-wider text-primary-200">Total Files</span>
+      </div>
+    </div>
   </div>
 
-  <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="processMaterials()" placeholder="Search notes..." 
-         class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-800 dark:text-white shadow-sm">
+  <!-- Search & Course Filter -->
+  <div class="space-y-2">
+    <div class="relative">
+      <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+      <input type="text" [(ngModel)]="searchTerm" (input)="processMaterials()" placeholder="Search notes..."
+        class="w-full pl-9 pr-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+    </div>
 
-  <div class="space-y-3">
-    <div *ngFor="let item of materials" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-2">
-      <div class="flex items-start gap-3">
-        <span class="text-3xl">📚</span>
-        <div class="flex-1 min-w-0">
-          <h3 class="font-bold text-slate-800 dark:text-white text-sm truncate">{{ item.title }}</h3>
-          <p class="text-xs text-slate-500 line-clamp-2">{{ item.description }}</p>
+    <!-- Course Filter Select -->
+    <div>
+      <select [(ngModel)]="selectedCourse" (ngModelChange)="processMaterials()"
+        class="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-white outline-none">
+        <option *ngFor="let opt of courseOptionsForFilter" [value]="opt.id">{{ opt.name }}</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Course Grouped Content -->
+  <div class="space-y-6">
+    <div *ngFor="let course of courses" class="space-y-3">
+      <!-- Course Section Title -->
+      <div class="flex items-center gap-2">
+        <h2 class="text-xs font-black text-primary-400 uppercase tracking-wider">{{ course }}</h2>
+        <div class="h-px flex-1 bg-slate-800"></div>
+        <span class="text-[10px] font-bold text-slate-400 bg-slate-900 px-2 py-0.5 rounded-full border border-slate-800">
+          {{ groupedMaterials[course]?.length }} items
+        </span>
+      </div>
+
+      <!-- Course Cards -->
+      <div class="space-y-3">
+        <div *ngFor="let m of groupedMaterials[course]"
+          class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 shadow-md">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700/80 flex items-center justify-center text-2xl shrink-0">
+              {{ getFileIcon(m.fileType) }}
+            </div>
+            <div class="flex-1 min-w-0">
+              <h3 class="text-sm font-black text-white truncate">{{ m.title }}</h3>
+              <p class="text-xs text-slate-400 line-clamp-2 mt-0.5">{{ m.description || 'Reference material for your curriculum.' }}</p>
+              <div class="flex items-center gap-2 text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1.5">
+                <span>{{ m.uploadedAt | date:'dd MMM yyyy' }}</span>
+                <span>•</span>
+                <span>{{ m.fileType.split('/')[1] || 'FILE' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex gap-2 pt-2 border-t border-slate-800/80">
+            <button (click)="viewMaterial(m)"
+              class="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold active:scale-95 transition-all flex items-center justify-center gap-1.5">
+              <span>👀</span> Preview
+            </button>
+            <button *ngIf="canDownload" (click)="openFile(m.fileUrl)"
+              class="flex-1 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all flex items-center justify-center gap-1.5">
+              <span>📥</span> Download
+            </button>
+          </div>
         </div>
       </div>
-      <div *ngIf="canDownload" class="pt-2 border-t border-slate-100 dark:border-slate-700/50 flex justify-end">
-        <a [href]="item.fileUrl" target="_blank" class="px-4 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-bold shadow-sm">
-          Download PDF
-        </a>
-      </div>
     </div>
-    <div *ngIf="materials.length === 0" class="text-center py-6 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl">
-      No study materials found.
+
+    <!-- Empty State -->
+    <div *ngIf="materials.length === 0" class="text-center py-12 bg-slate-900 rounded-3xl border border-slate-800 space-y-2">
+      <div class="text-4xl">🔭</div>
+      <h3 class="text-sm font-bold text-white">No Learning Materials</h3>
+      <p class="text-xs text-slate-400 max-w-xs mx-auto">Your instructors haven't shared any study materials yet. Check back soon!</p>
+    </div>
+
+    <div *ngIf="materials.length > 0 && courses.length === 0" class="text-center py-8 bg-slate-900 rounded-2xl border border-slate-800 space-y-2">
+      <div class="text-2xl">🏜️</div>
+      <p class="text-xs text-slate-400">No materials match your current search or filter.</p>
+      <button (click)="searchTerm = ''; selectedCourse = 'all'; processMaterials()" class="text-xs text-primary-400 font-bold">
+        Clear filters
+      </button>
     </div>
   </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODAL: PREVIEW STUDY MATERIAL -->
+  <!-- ═══════════════════════════════════════════ -->
+  <app-modal [isOpen]="isViewModalOpen" (closeModal)="isViewModalOpen = false" title="Document Preview">
+    <div class="space-y-4 p-2 text-slate-200" *ngIf="selectedMaterial">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div>
+          <h3 class="text-sm font-black text-white truncate">{{ selectedMaterial.title }}</h3>
+          <p class="text-[10px] text-slate-400">{{ selectedMaterial.courseName }} • {{ selectedMaterial.uploadedAt | date:'dd MMM yyyy' }}</p>
+        </div>
+        <button *ngIf="canDownload" (click)="openFile(selectedMaterial.fileUrl)"
+          class="px-3 py-1.5 bg-primary-600 text-white rounded-lg text-xs font-bold active:scale-95">
+          ↗ Open File
+        </button>
+      </div>
+
+      <p *ngIf="selectedMaterial.description" class="text-xs text-slate-300 bg-slate-900 p-3 rounded-xl border border-slate-800">
+        {{ selectedMaterial.description }}
+      </p>
+
+      <!-- Embedded Iframe -->
+      <div class="w-full h-80 rounded-2xl overflow-hidden border border-slate-800 bg-slate-950">
+        <iframe [src]="selectedMaterial.fileUrl | gdriveEmbed" class="w-full h-full border-0" allowfullscreen></iframe>
+      </div>
+    </div>
+  </app-modal>
+
 </div>

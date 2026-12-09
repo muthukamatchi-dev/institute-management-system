@@ -1,24 +1,130 @@
 <!-- Mobile Staff Students Template -->
-<div class="m-staff-students p-3 pb-24 space-y-4">
-  <div>
-    <h2 class="text-xl font-bold text-slate-800 dark:text-white">My Students</h2>
-    <p class="text-xs text-slate-500">Students under your batches</p>
-  </div>
+<div class="m-staff-students p-4 pb-28 space-y-4 bg-slate-950 min-h-screen text-slate-100">
 
-  <div class="relative">
-    <input type="text" [(ngModel)]="searchTerm" placeholder="Search student name or reg..." 
-           class="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-white">
-  </div>
-
-  <div class="space-y-2">
-    <div *ngFor="let student of filteredStudents()" class="bg-white dark:bg-slate-800 p-3.5 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 flex justify-between items-center">
-      <div>
-        <h4 class="font-bold text-slate-800 dark:text-white text-sm">{{ student.name }}</h4>
-        <p class="text-xs text-slate-500 font-mono">{{ student.reg_number || student.regNumber }}</p>
-      </div>
-      <span class="px-2.5 py-1 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-full text-xs font-semibold">
-        {{ student.batch_name || 'Enrolled' }}
-      </span>
+  <!-- Header -->
+  <div class="flex items-center justify-between pb-1">
+    <div>
+      <h1 class="text-xl font-black text-white tracking-tight">Active Students</h1>
+      <p class="text-[11px] text-slate-400">Assigned to your batches or 1:1 sessions</p>
     </div>
   </div>
+
+  <!-- Search Input -->
+  <div class="relative">
+    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+    <input type="text" [(ngModel)]="searchTerm" placeholder="Search by name, ID or course..."
+      class="w-full pl-9 pr-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none focus:border-primary-500 font-bold">
+  </div>
+
+  <!-- Students Feed -->
+  <div class="space-y-3">
+    <div *ngFor="let s of filteredStudents()"
+      class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 shadow-md">
+      
+      <!-- Top info -->
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-primary-600/20 text-primary-400 flex items-center justify-center font-black text-sm shrink-0">
+            {{ s.name ? s.name.charAt(0) : 'S' }}
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-sm font-black text-white truncate">{{ s.name }}</h3>
+            <p class="text-[10px] font-black uppercase tracking-wider text-primary-400">{{ s.reg_number }}</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider"
+            [class.bg-emerald-500/20]="s.status === 'active'"
+            [class.text-emerald-400]="s.status === 'active'"
+            [class.bg-slate-800]="s.status !== 'active'"
+            [class.text-slate-400]="s.status !== 'active'">
+            {{ s.status }}
+          </span>
+          <button (click)="viewStudent(s)"
+            class="p-1.5 bg-slate-800 text-slate-300 hover:text-white rounded-lg text-xs font-bold" title="View Profile">
+            👁️
+          </button>
+        </div>
+      </div>
+
+      <!-- Course & Batch Info -->
+      <div class="p-2.5 bg-slate-950/60 rounded-xl border border-slate-800 space-y-1 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] text-slate-400">Course</span>
+          <span class="font-bold text-white truncate max-w-[180px]">{{ s.course_name }}</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] text-slate-400">Batch</span>
+          <span class="font-bold text-slate-300 truncate max-w-[180px]">{{ s.batch_name || 'Individual Session' }}</span>
+        </div>
+        <div *ngIf="s.mobile" class="flex items-center justify-between pt-1 border-t border-slate-800">
+          <span class="text-[10px] text-slate-400">Phone</span>
+          <span class="font-mono text-slate-300">📱 {{ s.mobile }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="filteredStudents().length === 0" class="text-center py-12 bg-slate-900 rounded-3xl border border-slate-800 space-y-2">
+      <span class="text-4xl block">🧑‍🎓</span>
+      <h3 class="text-sm font-bold text-white">No Students Found</h3>
+      <p class="text-xs text-slate-400 max-w-xs mx-auto">No assigned students match your search criteria.</p>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODAL: STUDENT DETAILS -->
+  <!-- ═══════════════════════════════════════════ -->
+  <app-modal [isOpen]="isModalOpen" title="Student Information" (closeModal)="isModalOpen = false">
+    <div *ngIf="selectedStudent" class="space-y-4 p-2 text-slate-200">
+      
+      <div class="flex items-center gap-3 p-3 bg-slate-900 rounded-xl border border-slate-800">
+        <div class="w-12 h-12 rounded-xl bg-primary-600 flex items-center justify-center text-white text-xl font-black shrink-0">
+          {{ selectedStudent.name ? selectedStudent.name.charAt(0) : 'S' }}
+        </div>
+        <div>
+          <h3 class="text-base font-black text-white leading-tight">{{ selectedStudent.name }}</h3>
+          <p class="text-xs font-bold text-primary-400 uppercase tracking-wider">{{ selectedStudent.reg_number }}</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div class="p-2.5 bg-slate-900 rounded-xl border border-slate-800">
+          <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Course</span>
+          <span class="font-bold text-white truncate block">{{ selectedStudent.course_name }}</span>
+        </div>
+        <div class="p-2.5 bg-slate-900 rounded-xl border border-slate-800">
+          <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Batch</span>
+          <span class="font-bold text-white truncate block">{{ selectedStudent.batch_name || 'Individual Session' }}</span>
+        </div>
+      </div>
+
+      <div class="space-y-2 p-3 bg-slate-900 rounded-xl border border-slate-800 text-xs">
+        <div *ngIf="selectedStudent.father_name" class="flex justify-between">
+          <span class="text-slate-400">Father's Name:</span>
+          <span class="font-bold text-white">{{ selectedStudent.father_name }}</span>
+        </div>
+        <div *ngIf="selectedStudent.mobile" class="flex justify-between">
+          <span class="text-slate-400">Mobile Phone:</span>
+          <span class="font-bold text-white">{{ selectedStudent.mobile }}</span>
+        </div>
+        <div *ngIf="selectedStudent.email" class="flex justify-between">
+          <span class="text-slate-400">Email:</span>
+          <span class="font-bold text-white break-all">{{ selectedStudent.email }}</span>
+        </div>
+        <div *ngIf="selectedStudent.address" class="pt-1 border-t border-slate-800">
+          <span class="text-slate-400 block mb-0.5">Address:</span>
+          <span class="text-slate-300 font-medium">{{ selectedStudent.address }}</span>
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button type="button" (click)="isModalOpen = false" class="w-full py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">
+          Close
+        </button>
+      </div>
+    </div>
+  </app-modal>
+
 </div>

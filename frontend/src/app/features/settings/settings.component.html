@@ -618,7 +618,7 @@
                                 </label>
                                 <div class="grid grid-cols-3 gap-2">
                                     <button type="button" *ngFor="let enc of ['TLS', 'SSL', 'None']"
-                                        (click)="smtpSettings.encryption = enc"
+                                        (click)="setSmtpEncryption(enc)"
                                         [class.bg-emerald-600]="smtpSettings.encryption === enc"
                                         [class.text-white]="smtpSettings.encryption === enc"
                                         [class.bg-slate-100]="smtpSettings.encryption !== enc"
@@ -684,7 +684,7 @@
                                 </label>
                                 <div class="relative">
                                     <input type="text" [(ngModel)]="smtpSettings.fromName"
-                                        placeholder="e.g. Classivo Academy Notifications"
+                                        placeholder="e.g. LearnNexa Academy Notifications"
                                         class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none text-slate-900 dark:text-white">
                                     <span
                                         class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">📛</span>
@@ -1582,6 +1582,100 @@
                         </div>
                     </div>
 
+                    <!-- Section Title: Login Settings -->
+                    <div class="border-b border-slate-100 dark:border-slate-800 pb-3 pt-4">
+                        <h3 class="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
+                            <span>🔐</span> Login Settings
+                        </h3>
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1 font-medium">
+                            Configure portal access permissions and credential authentication for students and staff.
+                        </p>
+                    </div>
+
+                    <!-- Setting 1: Students can login using their Student ID as username and Date of Birth (YYYY-MM-DD) as Password -->
+                    <div
+                        class="p-4 sm:p-5 rounded-3xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-all">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                            <div class="space-y-1">
+                                <h4
+                                    class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                    <span>🎓</span> Students can login using their Student ID as username and Date of Birth (YYYY-MM-DD) as Password
+                                </h4>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xl leading-relaxed">
+                                    Allow students to log into the student portal using their Student ID as username and Date of Birth (YYYY-MM-DD) as Password. If disabled, students cannot log in.
+                                </p>
+                            </div>
+
+                            <!-- Toggle Switch Card -->
+                            <div (click)="toggleStudentLogin()"
+                                class="cursor-pointer select-none flex items-center justify-between gap-5 px-5 py-3.5 rounded-2xl border transition-all duration-200 min-w-[200px]"
+                                [class]="basicSettings.allowStudentLogin 
+                                    ? 'bg-emerald-500/10 border-emerald-500/50 dark:bg-emerald-950/40 dark:border-emerald-500/60 shadow-sm shadow-emerald-500/10' 
+                                    : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'">
+                                <div class="text-left">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-sm">{{ basicSettings.allowStudentLogin ? '🔓' : '🔒' }}</span>
+                                        <span class="text-sm font-extrabold"
+                                            [class]="basicSettings.allowStudentLogin ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'">
+                                            {{ basicSettings.allowStudentLogin ? 'Enabled' : 'Disabled' }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Switch Track & Knob -->
+                                <div class="w-14 h-8 rounded-full transition-colors duration-200 relative p-1 flex items-center"
+                                    [class]="basicSettings.allowStudentLogin ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'">
+                                    <div class="w-6 h-6 bg-white rounded-full shadow-md transition-transform duration-200 transform"
+                                        [class.translate-x-6]="basicSettings.allowStudentLogin"
+                                        [class.translate-x-0]="!basicSettings.allowStudentLogin">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Setting 2: Staffs can login using their Staff ID as username and Mobile Number as Password -->
+                    <div
+                        class="p-4 sm:p-5 rounded-3xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-all">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                            <div class="space-y-1">
+                                <h4
+                                    class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                    <span>👔</span> Staffs can login using their Staff ID as username and Mobile Number as Password
+                                </h4>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xl leading-relaxed">
+                                    Allow staff members to log into the staff portal using their Staff ID as username and Mobile Number as Password. If disabled, staff cannot log in.
+                                </p>
+                            </div>
+
+                            <!-- Toggle Switch Card -->
+                            <div (click)="toggleStaffLogin()"
+                                class="cursor-pointer select-none flex items-center justify-between gap-5 px-5 py-3.5 rounded-2xl border transition-all duration-200 min-w-[200px]"
+                                [class]="basicSettings.allowStaffLogin 
+                                    ? 'bg-emerald-500/10 border-emerald-500/50 dark:bg-emerald-950/40 dark:border-emerald-500/60 shadow-sm shadow-emerald-500/10' 
+                                    : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'">
+                                <div class="text-left">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-sm">{{ basicSettings.allowStaffLogin ? '🔓' : '🔒' }}</span>
+                                        <span class="text-sm font-extrabold"
+                                            [class]="basicSettings.allowStaffLogin ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'">
+                                            {{ basicSettings.allowStaffLogin ? 'Enabled' : 'Disabled' }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Switch Track & Knob -->
+                                <div class="w-14 h-8 rounded-full transition-colors duration-200 relative p-1 flex items-center"
+                                    [class]="basicSettings.allowStaffLogin ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'">
+                                    <div class="w-6 h-6 bg-white rounded-full shadow-md transition-transform duration-200 transform"
+                                        [class.translate-x-6]="basicSettings.allowStaffLogin"
+                                        [class.translate-x-0]="!basicSettings.allowStaffLogin">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Section Title: Student / Staff Images -->
                     <div class="border-b border-slate-100 dark:border-slate-800 pb-3 pt-4">
                         <h3 class="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
@@ -1596,55 +1690,119 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <!-- Option 1: Upload File -->
                         <div (click)="basicSettings.studentStaffImageStorageType = 'UPLOAD'"
-                            class="cursor-pointer select-none p-5 rounded-3xl border-2 transition-all duration-200 relative flex flex-col justify-between"
+                            class="group cursor-pointer select-none p-5 rounded-3xl border-2 transition-all duration-200 relative flex flex-col justify-between"
                             [class]="basicSettings.studentStaffImageStorageType !== 'GDRIVE'
-                                ? 'bg-primary-50/50 dark:bg-primary-950/20 border-primary-500 shadow-sm shadow-primary-500/10'
-                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'">
+                                ? 'bg-gradient-to-br from-primary-500/10 via-white to-primary-500/5 dark:from-primary-950/40 dark:via-slate-900/90 dark:to-slate-900 border-primary-500 ring-2 ring-primary-500/20 shadow-lg shadow-primary-500/10'
+                                : 'bg-white/80 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 shadow-xs'">
+
+                            <!-- Header with Icon & Selection Pill -->
                             <div class="flex items-start justify-between gap-4 mb-3">
-                                <div
-                                    class="w-10 h-10 rounded-2xl bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-xl shrink-0">
+                                <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 transition-transform duration-200 group-hover:scale-105"
+                                    [class]="basicSettings.studentStaffImageStorageType !== 'GDRIVE'
+                                        ? 'bg-gradient-to-br from-primary-500 to-rose-600 text-white shadow-md shadow-primary-500/30'
+                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700'">
                                     📁
                                 </div>
-                                <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center"
-                                    [class]="basicSettings.studentStaffImageStorageType !== 'GDRIVE' ? 'border-primary-500 bg-primary-500' : 'border-slate-300 dark:border-slate-600'">
-                                    <div *ngIf="basicSettings.studentStaffImageStorageType !== 'GDRIVE'"
-                                        class="w-2 h-2 rounded-full bg-white"></div>
+
+                                <!-- Selection Status Badge -->
+                                <div *ngIf="basicSettings.studentStaffImageStorageType !== 'GDRIVE'"
+                                    class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-600 text-white text-[10px] font-black uppercase tracking-wider shadow-sm shadow-primary-500/30 animate-in fade-in duration-150">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd"
+                                            d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                            clip-rule="evenodd" />
+                                    </svg>
+                                    <span>Selected</span>
+                                </div>
+                                <div *ngIf="basicSettings.studentStaffImageStorageType === 'GDRIVE'"
+                                    class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-[10px] font-bold group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors">
+                                    <div class="w-2 h-2 rounded-full border border-slate-300 dark:border-slate-600">
+                                    </div>
+                                    <span>Select</span>
                                 </div>
                             </div>
-                            <div>
-                                <h4 class="text-base font-bold text-slate-800 dark:text-white mb-1">
-                                    "Upload File"
-                                </h4>
+
+                            <!-- Content -->
+                            <div class="space-y-1.5">
+                                <div class="flex items-center gap-2">
+                                    <h4 class="text-base font-black text-slate-800 dark:text-white">
+                                        Upload File
+                                    </h4>
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold" [class]="basicSettings.studentStaffImageStorageType !== 'GDRIVE'
+                                            ? 'bg-primary-500/15 text-primary-600 dark:text-primary-400 font-extrabold'
+                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'">
+                                        Server Storage
+                                    </span>
+                                </div>
                                 <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
-                                    (stores directly on your institute server storage)
+                                    Upload images directly from your device. Files are saved securely on your institute
+                                    server storage with instant high-speed access.
                                 </p>
+                                <div
+                                    class="flex items-center gap-2 pt-1 text-[10px] font-bold text-slate-400 dark:text-slate-500">
+                                    <span class="flex items-center gap-1">⚡ Fast Previews</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">🔒 Local & Secure</span>
+                                </div>
                             </div>
                         </div>
 
                         <!-- Option 2: Google Drive Link -->
                         <div (click)="basicSettings.studentStaffImageStorageType = 'GDRIVE'"
-                            class="cursor-pointer select-none p-5 rounded-3xl border-2 transition-all duration-200 relative flex flex-col justify-between"
+                            class="group cursor-pointer select-none p-5 rounded-3xl border-2 transition-all duration-200 relative flex flex-col justify-between"
                             [class]="basicSettings.studentStaffImageStorageType === 'GDRIVE'
-                                ? 'bg-primary-50/50 dark:bg-primary-950/20 border-primary-500 shadow-sm shadow-primary-500/10'
-                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'">
+                                ? 'bg-gradient-to-br from-blue-500/10 via-white to-blue-500/5 dark:from-blue-950/40 dark:via-slate-900/90 dark:to-slate-900 border-blue-500 ring-2 ring-blue-500/20 shadow-lg shadow-blue-500/10'
+                                : 'bg-white/80 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 shadow-xs'">
+
+                            <!-- Header with Icon & Selection Pill -->
                             <div class="flex items-start justify-between gap-4 mb-3">
-                                <div
-                                    class="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-xl shrink-0">
+                                <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 transition-transform duration-200 group-hover:scale-105"
+                                    [class]="basicSettings.studentStaffImageStorageType === 'GDRIVE'
+                                        ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md shadow-blue-500/30'
+                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700'">
                                     ☁️
                                 </div>
-                                <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center"
-                                    [class]="basicSettings.studentStaffImageStorageType === 'GDRIVE' ? 'border-primary-500 bg-primary-500' : 'border-slate-300 dark:border-slate-600'">
-                                    <div *ngIf="basicSettings.studentStaffImageStorageType === 'GDRIVE'"
-                                        class="w-2 h-2 rounded-full bg-white"></div>
+
+                                <!-- Selection Status Badge -->
+                                <div *ngIf="basicSettings.studentStaffImageStorageType === 'GDRIVE'"
+                                    class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider shadow-sm shadow-blue-500/30 animate-in fade-in duration-150">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd"
+                                            d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                            clip-rule="evenodd" />
+                                    </svg>
+                                    <span>Selected</span>
+                                </div>
+                                <div *ngIf="basicSettings.studentStaffImageStorageType !== 'GDRIVE'"
+                                    class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-[10px] font-bold group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors">
+                                    <div class="w-2 h-2 rounded-full border border-slate-300 dark:border-slate-600">
+                                    </div>
+                                    <span>Select</span>
                                 </div>
                             </div>
-                            <div>
-                                <h4 class="text-base font-bold text-slate-800 dark:text-white mb-1">
-                                    "Google Drive Link"
-                                </h4>
+
+                            <!-- Content -->
+                            <div class="space-y-1.5">
+                                <div class="flex items-center gap-2">
+                                    <h4 class="text-base font-black text-slate-800 dark:text-white">
+                                        Google Drive Link
+                                    </h4>
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold" [class]="basicSettings.studentStaffImageStorageType === 'GDRIVE'
+                                            ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 font-extrabold'
+                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'">
+                                        Cloud Storage
+                                    </span>
+                                </div>
                                 <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
-                                    (paste any Google Drive link, and the app previews it directly inside the software)
+                                    Paste any shareable Google Drive link. The software automatically previews and
+                                    displays images directly without consuming local server disk space.
                                 </p>
+                                <div
+                                    class="flex items-center gap-2 pt-1 text-[10px] font-bold text-slate-400 dark:text-slate-500">
+                                    <span class="flex items-center gap-1">💾 Saves Disk Space</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">🔗 Easy Sharing</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1712,6 +1870,84 @@
                                     <span class="text-sm">No</span>
                                 </button>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Section Title: Staff Attendance -->
+                    <div class="border-b border-slate-100 dark:border-slate-800 pb-3 pt-4">
+                        <h3 class="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
+                            <span>🕒</span> Staff Attendance
+                        </h3>
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1 font-medium">
+                            Configure minimum working hour criteria for full day and half day attendance calculation.
+                        </p>
+                    </div>
+
+                    <!-- Setting: Min working hours for half day and full day present -->
+                    <div
+                        class="p-4 sm:p-5 rounded-3xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-all">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <!-- 1. Min working hours for half day present -->
+                            <div
+                                class="space-y-2 p-4 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                                <label
+                                    class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                    <span
+                                        class="w-6 h-6 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center text-xs font-black">1</span>
+                                    Min working hours for half day present
+                                </label>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                    Minimum hours required between In & Out punches to qualify for Half Day Present.
+                                </p>
+                                <div class="relative mt-2">
+                                    <input type="number" step="0.5" min="0" max="24"
+                                        [(ngModel)]="basicSettings.staffAttendanceHalfDayHours"
+                                        class="w-full px-4 py-3 pr-16 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all"
+                                        placeholder="4" />
+                                    <span
+                                        class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 uppercase tracking-wider">Hours</span>
+                                </div>
+                            </div>
+
+                            <!-- 2. Min hours for full day present -->
+                            <div
+                                class="space-y-2 p-4 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                                <label
+                                    class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                    <span
+                                        class="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-xs font-black">2</span>
+                                    Min hours for full day present
+                                </label>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                    Minimum hours required between In & Out punches to be marked as Full Day Present.
+                                </p>
+                                <div class="relative mt-2">
+                                    <input type="number" step="0.5" min="0" max="24"
+                                        [(ngModel)]="basicSettings.staffAttendanceFullDayHours"
+                                        class="w-full px-4 py-3 pr-16 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all"
+                                        placeholder="8" />
+                                    <span
+                                        class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 uppercase tracking-wider">Hours</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Informational Banner -->
+                        <div
+                            class="mt-4 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/60 flex items-start gap-3">
+                            <span class="text-base shrink-0 mt-0.5">💡</span>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                                <span class="font-bold text-slate-700 dark:text-slate-300">Staff Attendance Dashboard
+                                    Rules:</span>
+                                Total working hours &ge; Full Day threshold is counted as <span
+                                    class="text-emerald-500 font-bold">Present</span>.
+                                Working hours &ge; Half Day threshold (and &lt; Full Day) is counted as <span
+                                    class="text-amber-500 font-bold">Half Day Present</span>.
+                                Hours &lt; Half Day threshold or missing punches count as <span
+                                    class="text-rose-500 font-bold">Absent</span>.
+                                Click the <span class="font-bold text-primary-500">Save Settings</span> button at the
+                                top right to save these values.
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -2242,6 +2478,375 @@
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Cross-Branch Sharing Preferences ── -->
+            <div
+                class="mt-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-soft overflow-hidden">
+                <div
+                    class="p-8 border-b border-slate-50 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div
+                            class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center text-2xl">
+                            🔄</div>
+                        <div>
+                            <h2 class="text-xl font-black text-slate-800 dark:text-white">Branch Data Sharing
+                                Preferences</h2>
+                            <p class="text-slate-400 dark:text-slate-500 text-sm mt-0.5">Toggle whether section data is
+                                shared across all branches or kept individual per branch.</p>
+                        </div>
+                    </div>
+                    <button (click)="saveBranchSharingSettings()" [disabled]="savingBranchSettings"
+                        class="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-black rounded-xl transition-all text-xs uppercase tracking-widest shadow-sm flex items-center justify-center gap-2">
+                        <span *ngIf="savingBranchSettings" class="animate-spin text-sm">⏳</span>
+                        {{ savingBranchSettings ? 'Saving...' : 'Save Preferences' }}
+                    </button>
+                </div>
+
+                <div class="p-8 space-y-4">
+                    <div
+                        class="p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-900/10 border border-blue-100/50 dark:border-blue-800/30 flex items-center gap-3 text-xs text-blue-700 dark:text-blue-300 mb-2">
+                        <span class="text-base">ℹ️</span>
+                        <span>
+                            When toggled <strong>ON</strong>, that section's data is shared and appears across all
+                            branches. When <strong>OFF</strong>, each branch maintains its own individual scoped
+                            records. Any newly created entry is strictly saved under its active branch ID.
+                        </span>
+                    </div>
+
+                    <!-- 1. Same Students && their Fees for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                👨‍🎓
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Students and
+                                        their Fees for All Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareStudents ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareStudents ? 'Shared (ON)' : 'Individual (OFF)' }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Students, admissions,
+                                    course enrollments, attendance, and fee transactions</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareStudents"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 2. Same Courses for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-cyan-50 dark:bg-cyan-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                📚
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Courses for All
+                                        Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareCourses ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareCourses ? 'Shared (ON)' : 'Individual (OFF)' }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Course catalogue, syllabus
+                                    structure, and course configurations</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareCourses"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 3. Same Programs for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                🧭
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Programs for
+                                        All Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.sharePrograms ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.sharePrograms ? 'Shared (ON)' : 'Individual (OFF)' }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Modular training programs,
+                                    certifications, and program outlines</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.sharePrograms"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 4. Same Batches for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                👥
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Batches for All
+                                        Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareBatches ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareBatches ? 'Shared (ON)' : 'Individual (OFF)' }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Batch schedules, cohort
+                                    groups, and batch allocations</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareBatches"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 5. Same Questions for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-violet-50 dark:bg-violet-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                ❓
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Questions for
+                                        All Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareQuestions ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareQuestions ? 'Shared (ON)' : 'Individual (OFF)' }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Question bank repository,
+                                    question templates, and question items</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareQuestions"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 6. Same Internal Exams for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                📝
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Internal Exams
+                                        for All Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareInternalExams ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareInternalExams ? 'Shared (ON)' : 'Individual (OFF)'
+                                        }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Internal online exams,
+                                    question papers, and assigned internal evaluations</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareInternalExams"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 7. Same External Exams for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-teal-50 dark:bg-teal-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                🌐
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same External Exams
+                                        for All Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareExternalExams ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareExternalExams ? 'Shared (ON)' : 'Individual (OFF)'
+                                        }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">External public exams,
+                                    participant lists, and public registration links</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareExternalExams"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 8. Same Exam Entries for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                📊
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Exam Entries
+                                        for All Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareExamEntries ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareExamEntries ? 'Shared (ON)' : 'Individual (OFF)'
+                                        }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Manual exam mark entries,
+                                    offline score sheets, and candidate results</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareExamEntries"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 9. Same Staff for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                💼
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Staff for All
+                                        Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareStaff ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareStaff ? 'Shared (ON)' : 'Individual (OFF)' }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Staff directory,
+                                    instructors, attendance tracking, and staff assignments</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareStaff" class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 10. Same Expenses for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-pink-50 dark:bg-pink-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                💸
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Expenses for
+                                        All Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareExpenses ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareExpenses ? 'Shared (ON)' : 'Individual (OFF)' }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Operational expense logs,
+                                    vouchers, categories, and financial accounting</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareExpenses"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 11. Same Study Material for All Branches -->
+                    <div
+                        class="flex items-center justify-between p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all group">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
+                                📁
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-bold text-slate-800 dark:text-slate-200 text-sm">Same Study Material
+                                        for All Branches</p>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-md uppercase"
+                                        [ngClass]="branchSharingSettings.shareStudyMaterial ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">
+                                        {{ branchSharingSettings.shareStudyMaterial ? 'Shared (ON)' : 'Individual (OFF)'
+                                        }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Study material documents,
+                                    attachments, books, and download repositories</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="branchSharingSettings.shareStudyMaterial"
+                                class="sr-only peer">
+                            <div
+                                class="w-12 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 shadow-inner">
+                            </div>
+                        </label>
                     </div>
                 </div>
             </div>

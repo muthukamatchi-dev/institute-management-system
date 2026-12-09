@@ -33,19 +33,60 @@ public class HibernateFilterAspect {
     public void enableFilters() {
         Session session = entityManager.unwrap(Session.class);
 
-        // 1. Enable branch filter
+        // 1. Enable branch filters
         String branchId = BranchContext.getCurrentBranchId();
+        String tenantId = TenantContext.getTenantId();
+
         if (branchId != null && !branchId.equals("all")) {
             try {
                 Long bId = Long.parseLong(branchId);
+                // General filter for items without specific toggles (enquiry, notification, etc.)
                 session.enableFilter("branchFilter").setParameter("branchId", bId);
+
+                // Check cross-branch sharing settings for this tenant
+                BranchSettingsHelper.BranchSharingConfig config = BranchSettingsHelper.getConfig(tenantId);
+
+                // If toggle is OFF (!share), isolate data to this branch
+                // If toggle is ON (share), do NOT enable filter, so all branches data appear
+                if (!config.isShareStudents()) {
+                    session.enableFilter("studentBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isShareCourses()) {
+                    session.enableFilter("courseBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isSharePrograms()) {
+                    session.enableFilter("programBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isShareBatches()) {
+                    session.enableFilter("batchBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isShareQuestions()) {
+                    session.enableFilter("questionBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isShareInternalExams()) {
+                    session.enableFilter("internalExamBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isShareExternalExams()) {
+                    session.enableFilter("externalExamBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isShareExamEntries()) {
+                    session.enableFilter("examEntryBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isShareStaff()) {
+                    session.enableFilter("staffBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isShareExpenses()) {
+                    session.enableFilter("expenseBranchFilter").setParameter("branchId", bId);
+                }
+                if (!config.isShareStudyMaterial()) {
+                    session.enableFilter("studyMaterialBranchFilter").setParameter("branchId", bId);
+                }
             } catch (NumberFormatException e) {
                 // Ignore if branchId is not a number and not "all"
             }
         }
 
         // 2. Enable tenant filter (for shared-database tenants)
-        String tenantId = TenantContext.getTenantId();
         if (tenantId != null && !"default".equals(tenantId)) {
             // For shared mode, filter by tenant_id
             // For dedicated mode, the tenant has its own DB so no filter needed

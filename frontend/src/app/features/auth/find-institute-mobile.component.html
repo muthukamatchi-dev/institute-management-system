@@ -7,8 +7,8 @@
 
   <div class="mobile-find-content">
     <div class="mobile-find-brand">
-      <div class="mobile-find-logo">C</div>
-      <h1 class="mobile-find-title">Classivo</h1>
+      <div class="mobile-find-logo">L</div>
+      <h1 class="mobile-find-title">LearnNexa</h1>
       <p class="mobile-find-subtitle">Find your institute to get started</p>
     </div>
 
@@ -39,9 +39,16 @@
         <div class="mobile-find-result-avatar">{{ inst.name?.charAt(0)?.toUpperCase() }}</div>
         <div class="mobile-find-result-info">
           <p class="mobile-find-result-name">{{ inst.name }}</p>
-          <p class="mobile-find-result-domain">{{ inst.subdomain }}.classivo.in</p>
+          <p class="mobile-find-result-domain">{{ inst.subdomain }}.learnnexa.app</p>
         </div>
         <span class="mobile-find-result-arrow">→</span>
+      </button>
+    </div>
+
+    <!-- Back to Login -->
+    <div style="text-align: center; margin-top: 24px;">
+      <button (click)="goToLogin()" style="background: none; border: none; color: #64748b; font-size: 12px; font-weight: 700; cursor: pointer; text-transform: uppercase; letter-spacing: 0.05em;">
+        ← Back to Login
       </button>
     </div>
   </div>

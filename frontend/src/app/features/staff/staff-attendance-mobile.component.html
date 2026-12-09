@@ -1,20 +1,196 @@
 <!-- Mobile Staff Attendance Template -->
-<div class="m-staff-attendance p-3 pb-24 space-y-4">
-  <div class="flex items-center justify-between">
-    <div>
-      <h2 class="text-xl font-bold text-slate-800 dark:text-white">Staff Attendance</h2>
-      <p class="text-xs text-slate-500">Record & verify student presence</p>
+<div class="m-staff-attendance p-4 pb-28 space-y-4 bg-slate-950 min-h-screen text-slate-100">
+
+  <!-- Header -->
+  <div class="space-y-2">
+    <div class="flex items-center justify-between pb-1">
+      <div>
+        <h1 class="text-xl font-black text-white tracking-tight">Register Presence</h1>
+        <p class="text-[11px] text-slate-400">Mark daily roll call & teaching topics</p>
+      </div>
+      <span *ngIf="staffOnLeaveId" class="px-2.5 py-1 bg-rose-500/20 text-rose-400 rounded-full text-[9px] font-black uppercase">
+        🔄 Substitute
+      </span>
+    </div>
+
+    <!-- Date Navigator -->
+    <div class="flex items-center justify-between gap-2 bg-slate-900 p-2.5 rounded-2xl border border-slate-800">
+      <button (click)="changeDate(-1)" class="w-8 h-8 rounded-xl bg-slate-800 text-xs font-bold flex items-center justify-center">◀</button>
+      <input type="date" [(ngModel)]="selectedDate" (change)="selectedTarget ? loadTodaySchedule() : null"
+        class="bg-transparent text-xs font-bold text-white border-none text-center outline-none">
+      <button (click)="changeDate(1)" class="w-8 h-8 rounded-xl bg-slate-800 text-xs font-bold flex items-center justify-center">▶</button>
+    </div>
+
+    <!-- Attendance Type Switcher: Groups vs 1-to-1 -->
+    <div class="flex gap-2">
+      <button (click)="attendanceType = 'batch'; onTypeChange()"
+        [class.bg-primary-600]="attendanceType === 'batch'"
+        [class.text-white]="attendanceType === 'batch'"
+        [class.bg-slate-900]="attendanceType !== 'batch'"
+        [class.text-slate-400]="attendanceType !== 'batch'"
+        class="flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-wider border border-slate-800 transition-all">
+        👥 Groups / Batches
+      </button>
+      <button (click)="attendanceType = 'one-to-one'; onTypeChange()"
+        [class.bg-primary-600]="attendanceType === 'one-to-one'"
+        [class.text-white]="attendanceType === 'one-to-one'"
+        [class.bg-slate-900]="attendanceType !== 'one-to-one'"
+        [class.text-slate-400]="attendanceType !== 'one-to-one'"
+        class="flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-wider border border-slate-800 transition-all">
+        👤 1-to-1 Students
+      </button>
     </div>
   </div>
 
-  <!-- Date Navigation -->
-  <div class="flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
-    <button (click)="changeDate(-1)" class="p-2 bg-slate-100 dark:bg-slate-700 rounded-lg text-xs font-bold">◀</button>
-    <input type="date" [(ngModel)]="selectedDate" (change)="loadTodaySchedule()" class="bg-transparent text-xs font-bold text-slate-800 dark:text-white border-none text-center">
-    <button (click)="changeDate(1)" class="p-2 bg-slate-100 dark:bg-slate-700 rounded-lg text-xs font-bold">▶</button>
+  <!-- Target Selection Section -->
+  <div class="space-y-2">
+    <div class="flex items-center justify-between">
+      <label class="block text-[10px] font-black uppercase tracking-wider text-slate-400">
+        {{ attendanceType === 'batch' ? 'Select Batch Target' : 'Select Student Target' }}:
+      </label>
+      <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+    </div>
+
+    <!-- Quick Search -->
+    <div class="relative">
+      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+      <input type="text" [(ngModel)]="sidebarSearch" placeholder="Search target..."
+        class="w-full pl-8 pr-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none">
+    </div>
+
+    <!-- Horizontal Target Chips -->
+    <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <ng-container *ngIf="attendanceType === 'batch'">
+        <button *ngFor="let b of filteredBatches"
+          (click)="selectTarget(b)"
+          [class.bg-primary-600]="selectedTarget?.id === b.id"
+          [class.text-white]="selectedTarget?.id === b.id"
+          [class.border-primary-500]="selectedTarget?.id === b.id"
+          [class.bg-slate-900]="selectedTarget?.id !== b.id"
+          [class.text-slate-300]="selectedTarget?.id !== b.id"
+          [class.border-slate-800]="selectedTarget?.id !== b.id"
+          class="px-3.5 py-2.5 rounded-xl border text-left whitespace-nowrap transition-all active:scale-95 shrink-0">
+          <p class="text-xs font-bold leading-tight">{{ b.batch_name }}</p>
+          <p class="text-[9px] text-slate-400 uppercase tracking-wider mt-0.5">{{ b.course_name }}</p>
+        </button>
+      </ng-container>
+
+      <ng-container *ngIf="attendanceType === 'one-to-one'">
+        <button *ngFor="let s of filteredStudents"
+          (click)="selectTarget(s)"
+          [class.bg-primary-600]="selectedTarget?.id === s.id"
+          [class.text-white]="selectedTarget?.id === s.id"
+          [class.border-primary-500]="selectedTarget?.id === s.id"
+          [class.bg-slate-900]="selectedTarget?.id !== s.id"
+          [class.text-slate-300]="selectedTarget?.id !== s.id"
+          [class.border-slate-800]="selectedTarget?.id !== s.id"
+          class="px-3.5 py-2.5 rounded-xl border text-left whitespace-nowrap transition-all active:scale-95 shrink-0">
+          <p class="text-xs font-bold leading-tight">{{ s.name }}</p>
+          <p class="text-[9px] text-slate-400 uppercase tracking-wider mt-0.5">{{ s.course_name }}</p>
+        </button>
+      </ng-container>
+    </div>
   </div>
 
-  <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 text-center">
-    <p class="text-xs text-slate-500 font-medium">Use group & 1-to-1 tabs to mark attendance.</p>
+  <!-- Awaiting Selection Prompt -->
+  <div *ngIf="!selectedTarget" class="text-center py-12 bg-slate-900 rounded-3xl border border-slate-800 space-y-2">
+    <div class="text-4xl">📝</div>
+    <h3 class="text-sm font-bold text-white">Awaiting Target Selection</h3>
+    <p class="text-xs text-slate-400 max-w-xs mx-auto">Select a batch or student above to view scheduled sessions and mark roll call.</p>
   </div>
+
+  <!-- Selected Target & Roll Call Area -->
+  <div *ngIf="selectedTarget" class="space-y-4">
+    <!-- Scheduled Sessions on this Date -->
+    <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <label class="block text-[10px] font-black uppercase tracking-wider text-slate-400">Class Session on this Date:</label>
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+      </div>
+
+      <div class="space-y-2">
+        <button *ngFor="let c of todaySchedule"
+          (click)="selectedClass = c"
+          [class.border-emerald-500]="selectedClass?.id === c.id"
+          [class.bg-emerald-950/20]="selectedClass?.id === c.id"
+          [class.border-slate-800]="selectedClass?.id !== c.id"
+          class="w-full text-left p-3 rounded-xl border bg-slate-950/60 transition-all">
+          <p class="text-xs font-black text-white truncate">{{ c.topic }}</p>
+          <p class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider mt-0.5">
+            🕒 {{ formatTime(c.start_time) }} - {{ formatTime(c.end_time) }}
+          </p>
+        </button>
+
+        <!-- No schedule warning -->
+        <div *ngIf="todaySchedule.length === 0" class="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1.5">
+          <p class="text-xs font-bold text-amber-400">
+            No class scheduled for {{ selectedDate | date:'dd MMM yyyy' }}.
+          </p>
+          <a routerLink="/staff/schedule" class="text-[11px] font-black text-primary-400 uppercase tracking-wider flex items-center gap-1">
+            <span>+</span> Schedule Class First ➔
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Student Roll Call List -->
+    <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div>
+          <h3 class="text-sm font-black text-white">Student Roll Call</h3>
+          <p class="text-[10px] text-slate-400">{{ selectedTarget.batch_name || selectedTarget.name }}</p>
+        </div>
+        <span class="text-[10px] font-bold text-slate-400">{{ studentRecords.length }} Students</span>
+      </div>
+
+      <div class="space-y-2.5">
+        <div *ngFor="let s of studentRecords"
+          class="p-3 bg-slate-950/60 rounded-xl border border-slate-800/80 flex items-center justify-between gap-2">
+          
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-white truncate">{{ s.name }}</p>
+            <p class="text-[10px] text-slate-400">Reg: {{ s.reg_number || 'N/A' }}</p>
+          </div>
+
+          <!-- Dual Toggle Buttons: P and A -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" (click)="s.status = 'present'"
+              [class.bg-emerald-500]="s.status === 'present'"
+              [class.text-white]="s.status === 'present'"
+              [class.bg-slate-800]="s.status !== 'present'"
+              [class.text-slate-400]="s.status !== 'present'"
+              class="w-10 h-10 rounded-xl font-black text-xs transition-all flex flex-col items-center justify-center active:scale-95">
+              <span>P</span>
+              <span class="text-[7px] uppercase font-bold">Present</span>
+            </button>
+            <button type="button" (click)="s.status = 'absent'"
+              [class.bg-rose-500]="s.status === 'absent'"
+              [class.text-white]="s.status === 'absent'"
+              [class.bg-slate-800]="s.status !== 'absent'"
+              [class.text-slate-400]="s.status !== 'absent'"
+              class="w-10 h-10 rounded-xl font-black text-xs transition-all flex flex-col items-center justify-center active:scale-95">
+              <span>A</span>
+              <span class="text-[7px] uppercase font-bold">Absent</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Taught Topic Log -->
+      <div class="pt-3 border-t border-slate-800 space-y-1">
+        <label class="block text-[10px] font-black uppercase tracking-wider text-slate-400">Topic Taught in this Session:</label>
+        <textarea [(ngModel)]="taughtDescription" rows="3" placeholder="Describe the topics covered today..."
+          class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white outline-none focus:border-primary-500"></textarea>
+      </div>
+
+      <!-- Action Button -->
+      <div class="pt-2">
+        <button (click)="saveAttendance()" [disabled]="saving || !selectedClass"
+          class="w-full py-3 bg-primary-600 hover:bg-primary-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-lg">
+          {{ saving ? 'Syncing...' : (selectedClass ? 'Sync & Save Attendance' : 'Class Session Required') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
 </div>

@@ -5,6 +5,10 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "bundle": "node scripts/bundle.js",
+    "serve:prod": "serve -s dist/institute-demo/browser -l 4200",
+    "preview": "serve -s dist/institute-demo/browser -l 4200",
+    "build:serve": "npm run build && npm run preview",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
@@ -44,6 +48,7 @@
     "autoprefixer": "^10.4.24",
     "jsdom": "^27.1.0",
     "postcss": "^8.5.6",
+    "serve": "^14.2.6",
     "tailwindcss": "^3.4.1",
     "typescript": "~5.9.2",
     "vitest": "^4.0.8"

@@ -31,6 +31,9 @@ public class InstituteController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.institute.service.storage.DelegatingStorageService storageService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.institute.service.EmailService emailService;
+
     @Value("${app.upload.dir:./uploads}")
     private String uploadDir;
 
@@ -189,6 +192,43 @@ public class InstituteController {
     public ResponseEntity<ApiResponse> saveSettings(@RequestBody Map<String, Object> body) {
         service.updateSettings(body);
         return ResponseEntity.ok(ApiResponse.success(null, "Settings saved"));
+    }
+
+    // POST /api/institute/test_smtp
+    @PostMapping("/test_smtp")
+    public ResponseEntity<ApiResponse> testSmtp(@RequestBody(required = false) Map<String, Object> body) {
+        try {
+            String targetEmail = null;
+            if (body != null && body.containsKey("email")) {
+                targetEmail = (String) body.get("email");
+            }
+            boolean ok = emailService.sendTestEmail(targetEmail);
+            if (ok) {
+                return ResponseEntity.ok(ApiResponse.success(null, "Test email sent successfully! Please check your inbox."));
+            }
+            return ResponseEntity.badRequest().body(ApiResponse.error("Failed to send test email."));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("SMTP Error: " + e.getMessage()));
+        }
+    }
+
+    // POST /api/institute/notify_absence
+    @PostMapping("/notify_absence")
+    public ResponseEntity<ApiResponse> notifyAbsence(@RequestBody Map<String, Object> body) {
+        try {
+            Long studentId = parseNullableLong(body.get("student_id"));
+            Long classId = parseNullableLong(body.get("scheduled_class_id"));
+            String date = body.get("date") != null ? body.get("date").toString() : java.time.LocalDate.now().toString();
+            String remarks = body.get("remarks") != null ? body.get("remarks").toString() : "Absence Notice";
+
+            boolean ok = emailService.sendAttendanceAbsenceAlertByStudentId(studentId, classId, date, remarks);
+            if (ok) {
+                return ResponseEntity.ok(ApiResponse.success(null, "Absence alert email dispatched successfully!"));
+            }
+            return ResponseEntity.badRequest().body(ApiResponse.error("Failed to send absence alert email. Check logs."));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Absence Alert Error: " + e.getMessage()));
+        }
     }
 
     // GET /api/institute/about

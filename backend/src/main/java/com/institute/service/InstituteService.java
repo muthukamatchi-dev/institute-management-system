@@ -38,6 +38,9 @@ public class InstituteService {
     private final EnquiryRepository enquiryRepo;
 
     @Autowired(required = false)
+    private BranchService branchService;
+
+    @Autowired(required = false)
     private TenantRepository tenantRepo;
 
     @Autowired(required = false)
@@ -88,7 +91,8 @@ public class InstituteService {
     }
 
     private void evaluateCourseStatus(Course c, LocalDate today) {
-        if (c == null) return;
+        if (c == null)
+            return;
         String ct = c.getCourseType();
         if (ct != null) {
             String t = ct.toLowerCase();
@@ -278,8 +282,10 @@ public class InstituteService {
             // Join course name (Institute_model.php line 37-39)
             Course course = b.getCourseId() != null ? courseRepo.findById(b.getCourseId()).orElse(null) : null;
             map.put("course_name", course != null ? course.getName() : "");
-            map.put("schedule_type", course != null && course.getScheduleType() != null ? course.getScheduleType() : "Weekdays");
-            map.put("scheduleType", course != null && course.getScheduleType() != null ? course.getScheduleType() : "Weekdays");
+            map.put("schedule_type",
+                    course != null && course.getScheduleType() != null ? course.getScheduleType() : "Weekdays");
+            map.put("scheduleType",
+                    course != null && course.getScheduleType() != null ? course.getScheduleType() : "Weekdays");
             map.put("custom_days", course != null ? course.getCustomDays() : null);
             map.put("customDays", course != null ? course.getCustomDays() : null);
 
@@ -341,7 +347,8 @@ public class InstituteService {
 
         if (data.containsKey("batch_name"))
             batch.setBatchName((String) data.get("batch_name"));
-        if (data.containsKey("course_id") && data.get("course_id") != null && !data.get("course_id").toString().trim().isEmpty()) {
+        if (data.containsKey("course_id") && data.get("course_id") != null
+                && !data.get("course_id").toString().trim().isEmpty()) {
             try {
                 batch.setCourseId(Long.valueOf(data.get("course_id").toString().trim()));
             } catch (Exception e) {
@@ -465,7 +472,8 @@ public class InstituteService {
     }
 
     private void syncStudentBatchId(Long studentId) {
-        if (studentId == null) return;
+        if (studentId == null)
+            return;
         studentRepo.findById(studentId).ifPresent(s -> {
             List<StudentBatch> list = studentBatchRepo.findByStudentId(studentId);
             if (list.isEmpty()) {
@@ -522,7 +530,8 @@ public class InstituteService {
 
     @Transactional
     public boolean deleteBatch(Long id) {
-        if (id == null) return false;
+        if (id == null)
+            return false;
         Batch batch = batchRepo.findById(id).orElse(null);
         if (batch == null)
             return false;
@@ -870,14 +879,16 @@ public class InstituteService {
         if (cObj != null && !cObj.toString().trim().isEmpty() && !"0".equals(cObj.toString().trim())) {
             try {
                 student.setCourseId(Long.valueOf(cObj.toString().trim()));
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+            }
         }
 
         Object bObj = data.get("batch_id") != null ? data.get("batch_id") : data.get("batchId");
         if (bObj != null && !bObj.toString().trim().isEmpty() && !"0".equals(bObj.toString().trim())) {
             try {
                 student.setBatchId(Long.valueOf(bObj.toString().trim()));
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+            }
         } else if (data.containsKey("batch_id") || data.containsKey("batchId")) {
             student.setBatchId(null);
         }
@@ -1042,7 +1053,7 @@ public class InstituteService {
      */
     private void syncStudentCourseRecord(Student student) {
         try {
-            Optional<StudentCourse> existing = studentCourseRepo.findByStudentIdAndCourseId(student.getId(),
+            Optional<StudentCourse> existing = studentCourseRepo.findByStudentIdAndCourseIdUnfiltered(student.getId(),
                     student.getCourseId());
             if (existing.isPresent()) {
                 StudentCourse sc = existing.get();
@@ -1054,6 +1065,8 @@ public class InstituteService {
                     sc.setSelectedSubjects(student.getSelectedSubjects());
                 if (student.getStatus() != null)
                     sc.setStatus(student.getStatus());
+                if (student.getBranchId() != null)
+                    sc.setBranchId(student.getBranchId());
                 studentCourseRepo.save(sc);
             } else {
                 StudentCourse sc = StudentCourse.builder()
@@ -1064,6 +1077,7 @@ public class InstituteService {
                         .status(student.getStatus() != null ? student.getStatus() : "active")
                         .selectedSubjects(student.getSelectedSubjects())
                         .createdAt(LocalDateTime.now())
+                        .branchId(student.getBranchId())
                         .build();
                 studentCourseRepo.save(sc);
             }
@@ -1079,12 +1093,12 @@ public class InstituteService {
      * fee info.
      */
     public List<Map<String, Object>> getStudentCourses(Long studentId) {
-        List<StudentCourse> enrollments = studentCourseRepo.findByStudentId(studentId);
+        List<StudentCourse> enrollments = studentCourseRepo.findByStudentIdUnfiltered(studentId);
         if (enrollments.isEmpty()) {
             Student student = studentRepo.findById(studentId).orElse(null);
             if (student != null && student.getCourseId() != null) {
                 syncStudentCourseRecord(student);
-                enrollments = studentCourseRepo.findByStudentId(studentId);
+                enrollments = studentCourseRepo.findByStudentIdUnfiltered(studentId);
             }
         }
         List<Map<String, Object>> result = new ArrayList<>();
@@ -1162,7 +1176,7 @@ public class InstituteService {
         }
 
         // Check if already enrolled
-        if (studentCourseRepo.findByStudentIdAndCourseId(studentId, courseId).isPresent()) {
+        if (studentCourseRepo.findByStudentIdAndCourseIdUnfiltered(studentId, courseId).isPresent()) {
             result.put("error", "Student is already enrolled in this course");
             return result;
         }
@@ -1210,6 +1224,7 @@ public class InstituteService {
                 .status(status)
                 .selectedSubjects(selectedSubjects)
                 .createdAt(LocalDateTime.now())
+                .branchId(student.getBranchId())
                 .build();
         StudentCourse saved = studentCourseRepo.save(sc);
 
@@ -1341,7 +1356,7 @@ public class InstituteService {
             return result;
         }
 
-        StudentCourse sc = studentCourseRepo.findByStudentIdAndCourseId(studentId, courseId).orElse(null);
+        StudentCourse sc = studentCourseRepo.findByStudentIdAndCourseIdUnfiltered(studentId, courseId).orElse(null);
         if (sc == null) {
             result.put("error", "Course enrollment not found");
             return result;
@@ -1547,34 +1562,44 @@ public class InstituteService {
 
     // ============ SETTINGS (Institute_model.php lines 327-341) ============
 
+    private static volatile boolean settingColumnsEnsured = false;
+
     public void ensureSettingColumnsExist() {
-        if (jdbcTemplate == null) return;
-        String[] alterStmts = {
-            "ALTER TABLE institute_settings ADD COLUMN gdrive_backup_url VARCHAR(500) NULL",
-            "ALTER TABLE institute_settings ADD COLUMN backup_frequency VARCHAR(50) NULL",
-            "ALTER TABLE institute_settings ADD COLUMN last_backup_at DATETIME NULL",
-            "ALTER TABLE institute_settings ADD COLUMN smtp_host VARCHAR(255) NULL",
-            "ALTER TABLE institute_settings ADD COLUMN smtp_port INT NULL",
-            "ALTER TABLE institute_settings ADD COLUMN smtp_username VARCHAR(255) NULL",
-            "ALTER TABLE institute_settings ADD COLUMN smtp_password VARCHAR(255) NULL",
-            "ALTER TABLE institute_settings ADD COLUMN smtp_from_email VARCHAR(255) NULL",
-            "ALTER TABLE institute_settings ADD COLUMN smtp_from_name VARCHAR(255) NULL",
-            "ALTER TABLE institute_settings ADD COLUMN smtp_encryption VARCHAR(20) NULL",
-            "ALTER TABLE institute_settings ADD COLUMN enable_smtp INT NULL",
-            "ALTER TABLE institute_settings ADD COLUMN smtp_triggers VARCHAR(500) NULL",
-            "ALTER TABLE institute_settings ADD COLUMN enable_exams INT NULL",
-            "ALTER TABLE institute_settings ADD COLUMN enable_expenses INT NULL",
-            "ALTER TABLE institute_settings ADD COLUMN enable_study_material INT NULL",
-            "ALTER TABLE institute_settings ADD COLUMN enable_programs INT NULL",
-            "ALTER TABLE institute_settings ADD COLUMN basic_settings TEXT NULL",
-            "UPDATE institute_settings SET basic_settings = '{\"allowPast\": true, \"allowFuture\": true}' WHERE basic_settings IS NULL OR basic_settings = ''",
-            "ALTER TABLE institute_settings DROP COLUMN allow_schedule_past_dates",
-            "ALTER TABLE institute_settings DROP COLUMN allow_schedule_future_dates"
-        };
-        for (String stmt : alterStmts) {
-            try {
-                jdbcTemplate.execute(stmt);
-            } catch (Exception ignored) {}
+        if (settingColumnsEnsured || jdbcTemplate == null)
+            return;
+        synchronized (InstituteService.class) {
+            if (settingColumnsEnsured)
+                return;
+            String[] alterStmts = {
+                    "ALTER TABLE institute_settings ADD COLUMN gdrive_backup_url VARCHAR(500) NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN backup_frequency VARCHAR(50) NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN last_backup_at DATETIME NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN smtp_host VARCHAR(255) NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN smtp_port INT NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN smtp_username VARCHAR(255) NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN smtp_password VARCHAR(255) NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN smtp_from_email VARCHAR(255) NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN smtp_from_name VARCHAR(255) NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN smtp_encryption VARCHAR(20) NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN enable_smtp INT NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN smtp_triggers VARCHAR(500) NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN enable_exams INT NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN enable_expenses INT NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN enable_study_material INT NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN enable_programs INT NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN basic_settings TEXT NULL",
+                    "ALTER TABLE institute_settings ADD COLUMN branch_settings TEXT NULL",
+                    "UPDATE institute_settings SET basic_settings = '{\"allowPast\": true, \"allowFuture\": true}' WHERE basic_settings IS NULL OR basic_settings = ''",
+                    "ALTER TABLE institute_settings DROP COLUMN allow_schedule_past_dates",
+                    "ALTER TABLE institute_settings DROP COLUMN allow_schedule_future_dates"
+            };
+            for (String stmt : alterStmts) {
+                try {
+                    jdbcTemplate.execute(stmt);
+                } catch (Exception ignored) {
+                }
+            }
+            settingColumnsEnsured = true;
         }
     }
 
@@ -1582,13 +1607,27 @@ public class InstituteService {
     public InstituteSetting getCurrentTenantSettings() {
         ensureSettingColumnsExist();
         String currentTenant = com.institute.tenant.TenantContext.getTenantId();
-        if (currentTenant != null && !"DEFAULT".equals(currentTenant) && !"SYSTEM".equals(currentTenant)) {
+        if (currentTenant != null && !currentTenant.isBlank() && !"DEFAULT".equalsIgnoreCase(currentTenant)
+                && !"SYSTEM".equalsIgnoreCase(currentTenant)) {
+            List<InstituteSetting> tenantSettings = settingRepo.findAllByTenantId(currentTenant);
+            if (!tenantSettings.isEmpty()) {
+                if (tenantSettings.size() > 1) {
+                    // Pick the genuine record (prefer non-default/real name)
+                    for (InstituteSetting s : tenantSettings) {
+                        if (s.getName() != null && !"DEFAULT".equalsIgnoreCase(s.getName())
+                                && !"Institute".equalsIgnoreCase(s.getName())) {
+                            return s;
+                        }
+                    }
+                }
+                return tenantSettings.get(0);
+            }
+
+            // If tenant has no settings yet, safely fix legacy rows
             settingRepo.fixLegacyTenants(currentTenant);
-        }
-        if (currentTenant != null && !currentTenant.isBlank() && !"DEFAULT".equalsIgnoreCase(currentTenant) && !"SYSTEM".equalsIgnoreCase(currentTenant)) {
-            java.util.Optional<InstituteSetting> tenantSetting = settingRepo.findByTenantId(currentTenant);
-            if (tenantSetting.isPresent()) {
-                return tenantSetting.get();
+            tenantSettings = settingRepo.findAllByTenantId(currentTenant);
+            if (!tenantSettings.isEmpty()) {
+                return tenantSettings.get(0);
             }
         }
         List<InstituteSetting> list = settingRepo.findAll();
@@ -1627,6 +1666,38 @@ public class InstituteService {
     @Transactional
     public InstituteSetting getSettings() {
         return getCurrentTenantSettings();
+    }
+
+    public boolean isStudentLoginEnabled() {
+        try {
+            InstituteSetting settings = getCurrentTenantSettings();
+            if (settings != null && settings.getBasicSettings() != null) {
+                Map<String, Object> map = new com.fasterxml.jackson.databind.ObjectMapper()
+                        .readValue(settings.getBasicSettings(), Map.class);
+                if (map != null && map.containsKey("allowStudentLogin")) {
+                    Object val = map.get("allowStudentLogin");
+                    return Boolean.TRUE.equals(val) || "true".equalsIgnoreCase(String.valueOf(val)) || "1".equals(String.valueOf(val));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false; // Default OFF
+    }
+
+    public boolean isStaffLoginEnabled() {
+        try {
+            InstituteSetting settings = getCurrentTenantSettings();
+            if (settings != null && settings.getBasicSettings() != null) {
+                Map<String, Object> map = new com.fasterxml.jackson.databind.ObjectMapper()
+                        .readValue(settings.getBasicSettings(), Map.class);
+                if (map != null && map.containsKey("allowStaffLogin")) {
+                    Object val = map.get("allowStaffLogin");
+                    return Boolean.TRUE.equals(val) || "true".equalsIgnoreCase(String.valueOf(val)) || "1".equals(String.valueOf(val));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return true; // Default ON
     }
 
     private static Integer parseBooleanInt(Object raw) {
@@ -1743,8 +1814,17 @@ public class InstituteService {
             enableBranchesRaw = data.get("enableMultipleBranches");
         if (enableBranchesRaw == null && data.containsKey("enable_multiple_branches"))
             enableBranchesRaw = data.get("enable_multiple_branches");
-        if (enableBranchesRaw != null)
-            settings.setEnableMultipleBranches(parseBooleanInt(enableBranchesRaw));
+        if (enableBranchesRaw != null) {
+            int branchFlag = parseBooleanInt(enableBranchesRaw);
+            settings.setEnableMultipleBranches(branchFlag);
+            if (branchFlag == 1 && branchService != null) {
+                try {
+                    branchService.ensureMainBranchExists();
+                } catch (Exception e) {
+                    System.err.println("Notice: ensureMainBranchExists: " + e.getMessage());
+                }
+            }
+        }
 
         Object enableStdCoursesRaw = null;
         if (data.containsKey("enableStandardCourses"))
@@ -1793,17 +1873,23 @@ public class InstituteService {
             Map<String, Object> basicMap = new LinkedHashMap<>();
             if (settings.getBasicSettings() != null && !settings.getBasicSettings().isBlank()) {
                 try {
-                    Map<String, Object> existing = new com.fasterxml.jackson.databind.ObjectMapper().readValue(settings.getBasicSettings(), Map.class);
-                    if (existing != null) basicMap.putAll(existing);
-                } catch (Exception ignored) {}
+                    Map<String, Object> existing = new com.fasterxml.jackson.databind.ObjectMapper()
+                            .readValue(settings.getBasicSettings(), Map.class);
+                    if (existing != null)
+                        basicMap.putAll(existing);
+                } catch (Exception ignored) {
+                }
             }
             if (data.containsKey("basic_settings") && data.get("basic_settings") != null) {
                 Object val = data.get("basic_settings");
                 if (val instanceof String s && !s.isBlank()) {
                     try {
-                        Map<String, Object> parsed = new com.fasterxml.jackson.databind.ObjectMapper().readValue(s, Map.class);
-                        if (parsed != null) basicMap.putAll(parsed);
-                    } catch (Exception ignored) {}
+                        Map<String, Object> parsed = new com.fasterxml.jackson.databind.ObjectMapper().readValue(s,
+                                Map.class);
+                        if (parsed != null)
+                            basicMap.putAll(parsed);
+                    } catch (Exception ignored) {
+                    }
                 } else if (val instanceof Map m) {
                     basicMap.putAll(m);
                 }
@@ -1812,51 +1898,85 @@ public class InstituteService {
                 Object val = data.get("basicSettings");
                 if (val instanceof String s && !s.isBlank()) {
                     try {
-                        Map<String, Object> parsed = new com.fasterxml.jackson.databind.ObjectMapper().readValue(s, Map.class);
-                        if (parsed != null) basicMap.putAll(parsed);
-                    } catch (Exception ignored) {}
+                        Map<String, Object> parsed = new com.fasterxml.jackson.databind.ObjectMapper().readValue(s,
+                                Map.class);
+                        if (parsed != null)
+                            basicMap.putAll(parsed);
+                    } catch (Exception ignored) {
+                    }
                 } else if (val instanceof Map m) {
                     basicMap.putAll(m);
                 }
             }
             if (data.containsKey("allowPast")) {
                 Integer p = parseBooleanInt(data.get("allowPast"));
-                if (p != null) basicMap.put("allowPast", p == 1);
+                if (p != null)
+                    basicMap.put("allowPast", p == 1);
             } else if (data.containsKey("allow_schedule_past_dates")) {
                 Integer p = parseBooleanInt(data.get("allow_schedule_past_dates"));
-                if (p != null) basicMap.put("allowPast", p == 1);
+                if (p != null)
+                    basicMap.put("allowPast", p == 1);
             } else if (data.containsKey("allowSchedulePastDates")) {
                 Integer p = parseBooleanInt(data.get("allowSchedulePastDates"));
-                if (p != null) basicMap.put("allowPast", p == 1);
+                if (p != null)
+                    basicMap.put("allowPast", p == 1);
             }
             if (data.containsKey("allowFuture")) {
                 Integer f = parseBooleanInt(data.get("allowFuture"));
-                if (f != null) basicMap.put("allowFuture", f == 1);
+                if (f != null)
+                    basicMap.put("allowFuture", f == 1);
             } else if (data.containsKey("allow_schedule_future_dates")) {
                 Integer f = parseBooleanInt(data.get("allow_schedule_future_dates"));
-                if (f != null) basicMap.put("allowFuture", f == 1);
+                if (f != null)
+                    basicMap.put("allowFuture", f == 1);
             } else if (data.containsKey("allowScheduleFutureDates")) {
                 Integer f = parseBooleanInt(data.get("allowScheduleFutureDates"));
-                if (f != null) basicMap.put("allowFuture", f == 1);
+                if (f != null)
+                    basicMap.put("allowFuture", f == 1);
+            }
+            if (data.containsKey("allowStudentLogin")) {
+                Integer sl = parseBooleanInt(data.get("allowStudentLogin"));
+                if (sl != null)
+                    basicMap.put("allowStudentLogin", sl == 1);
+            } else if (data.containsKey("allow_student_login")) {
+                Integer sl = parseBooleanInt(data.get("allow_student_login"));
+                if (sl != null)
+                    basicMap.put("allowStudentLogin", sl == 1);
+            }
+            if (data.containsKey("allowStaffLogin")) {
+                Integer sl = parseBooleanInt(data.get("allowStaffLogin"));
+                if (sl != null)
+                    basicMap.put("allowStaffLogin", sl == 1);
+            } else if (data.containsKey("allow_staff_login")) {
+                Integer sl = parseBooleanInt(data.get("allow_staff_login"));
+                if (sl != null)
+                    basicMap.put("allowStaffLogin", sl == 1);
             }
             try {
                 String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(basicMap);
                 settings.setBasicSettings(json);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
         if (data.containsKey("gdrive_backup_url"))
-            settings.setGdriveBackupUrl(data.get("gdrive_backup_url") != null ? data.get("gdrive_backup_url").toString() : null);
+            settings.setGdriveBackupUrl(
+                    data.get("gdrive_backup_url") != null ? data.get("gdrive_backup_url").toString() : null);
         if (data.containsKey("gdriveBackupUrl"))
-            settings.setGdriveBackupUrl(data.get("gdriveBackupUrl") != null ? data.get("gdriveBackupUrl").toString() : null);
+            settings.setGdriveBackupUrl(
+                    data.get("gdriveBackupUrl") != null ? data.get("gdriveBackupUrl").toString() : null);
         if (data.containsKey("backup_frequency"))
-            settings.setBackupFrequency(data.get("backup_frequency") != null ? data.get("backup_frequency").toString() : null);
+            settings.setBackupFrequency(
+                    data.get("backup_frequency") != null ? data.get("backup_frequency").toString() : null);
         if (data.containsKey("backupFrequency"))
-            settings.setBackupFrequency(data.get("backupFrequency") != null ? data.get("backupFrequency").toString() : null);
+            settings.setBackupFrequency(
+                    data.get("backupFrequency") != null ? data.get("backupFrequency").toString() : null);
 
         // SMTP settings persistence
         if (data.containsKey("smtpHost") || data.containsKey("smtp_host"))
-            settings.setSmtpHost(data.containsKey("smtpHost") ? (data.get("smtpHost") != null ? data.get("smtpHost").toString() : null) : (data.get("smtp_host") != null ? data.get("smtp_host").toString() : null));
+            settings.setSmtpHost(data.containsKey("smtpHost")
+                    ? (data.get("smtpHost") != null ? data.get("smtpHost").toString() : null)
+                    : (data.get("smtp_host") != null ? data.get("smtp_host").toString() : null));
         if (data.containsKey("smtpPort") || data.containsKey("smtp_port")) {
             Object val = data.containsKey("smtpPort") ? data.get("smtpPort") : data.get("smtp_port");
             if (val != null && !val.toString().isBlank()) {
@@ -1870,21 +1990,50 @@ public class InstituteService {
             }
         }
         if (data.containsKey("smtpUsername") || data.containsKey("smtp_username"))
-            settings.setSmtpUsername(data.containsKey("smtpUsername") ? (data.get("smtpUsername") != null ? data.get("smtpUsername").toString() : null) : (data.get("smtp_username") != null ? data.get("smtp_username").toString() : null));
+            settings.setSmtpUsername(data.containsKey("smtpUsername")
+                    ? (data.get("smtpUsername") != null ? data.get("smtpUsername").toString() : null)
+                    : (data.get("smtp_username") != null ? data.get("smtp_username").toString() : null));
         if (data.containsKey("smtpPassword") || data.containsKey("smtp_password"))
-            settings.setSmtpPassword(data.containsKey("smtpPassword") ? (data.get("smtpPassword") != null ? data.get("smtpPassword").toString() : null) : (data.get("smtp_password") != null ? data.get("smtp_password").toString() : null));
+            settings.setSmtpPassword(data.containsKey("smtpPassword")
+                    ? (data.get("smtpPassword") != null ? data.get("smtpPassword").toString() : null)
+                    : (data.get("smtp_password") != null ? data.get("smtp_password").toString() : null));
         if (data.containsKey("smtpFromEmail") || data.containsKey("smtp_from_email"))
-            settings.setSmtpFromEmail(data.containsKey("smtpFromEmail") ? (data.get("smtpFromEmail") != null ? data.get("smtpFromEmail").toString() : null) : (data.get("smtp_from_email") != null ? data.get("smtp_from_email").toString() : null));
+            settings.setSmtpFromEmail(data.containsKey("smtpFromEmail")
+                    ? (data.get("smtpFromEmail") != null ? data.get("smtpFromEmail").toString() : null)
+                    : (data.get("smtp_from_email") != null ? data.get("smtp_from_email").toString() : null));
         if (data.containsKey("smtpFromName") || data.containsKey("smtp_from_name"))
-            settings.setSmtpFromName(data.containsKey("smtpFromName") ? (data.get("smtpFromName") != null ? data.get("smtpFromName").toString() : null) : (data.get("smtp_from_name") != null ? data.get("smtp_from_name").toString() : null));
+            settings.setSmtpFromName(data.containsKey("smtpFromName")
+                    ? (data.get("smtpFromName") != null ? data.get("smtpFromName").toString() : null)
+                    : (data.get("smtp_from_name") != null ? data.get("smtp_from_name").toString() : null));
         if (data.containsKey("smtpEncryption") || data.containsKey("smtp_encryption"))
-            settings.setSmtpEncryption(data.containsKey("smtpEncryption") ? (data.get("smtpEncryption") != null ? data.get("smtpEncryption").toString() : null) : (data.get("smtp_encryption") != null ? data.get("smtp_encryption").toString() : null));
+            settings.setSmtpEncryption(data.containsKey("smtpEncryption")
+                    ? (data.get("smtpEncryption") != null ? data.get("smtpEncryption").toString() : null)
+                    : (data.get("smtp_encryption") != null ? data.get("smtp_encryption").toString() : null));
         if (data.containsKey("enableSmtp") || data.containsKey("enable_smtp")) {
             Object val = data.containsKey("enableSmtp") ? data.get("enableSmtp") : data.get("enable_smtp");
             settings.setEnableSmtp(parseBooleanInt(val));
         }
         if (data.containsKey("smtpTriggers") || data.containsKey("smtp_triggers"))
-            settings.setSmtpTriggers(data.containsKey("smtpTriggers") ? (data.get("smtpTriggers") != null ? data.get("smtpTriggers").toString() : null) : (data.get("smtp_triggers") != null ? data.get("smtp_triggers").toString() : null));
+            settings.setSmtpTriggers(data.containsKey("smtpTriggers")
+                    ? (data.get("smtpTriggers") != null ? data.get("smtpTriggers").toString() : null)
+                    : (data.get("smtp_triggers") != null ? data.get("smtp_triggers").toString() : null));
+
+        if (data.containsKey("branch_settings") || data.containsKey("branchSettings")) {
+            Object bSettingsRaw = data.containsKey("branch_settings") ? data.get("branch_settings") : data.get("branchSettings");
+            if (bSettingsRaw != null) {
+                if (bSettingsRaw instanceof String s) {
+                    settings.setBranchSettings(s);
+                } else {
+                    try {
+                        settings.setBranchSettings(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(bSettingsRaw));
+                    } catch (Exception ignored) {
+                    }
+                }
+            } else {
+                settings.setBranchSettings(null);
+            }
+            com.institute.security.BranchSettingsHelper.updateCache(settings.getTenantId(), settings.getBranchSettings());
+        }
 
         if (settings.getName() == null) {
             settings.setName(settings.getInstituteName() != null ? settings.getInstituteName() : "Institute");
@@ -1895,11 +2044,12 @@ public class InstituteService {
         if (jdbcTemplate != null && settings.getId() != null) {
             try {
                 jdbcTemplate.update(
-                    "UPDATE institute_settings SET basic_settings = ? WHERE id = ?",
-                    settings.getBasicSettings(),
-                    settings.getId()
-                );
-            } catch (Exception ignored) {}
+                        "UPDATE institute_settings SET basic_settings = ?, branch_settings = ? WHERE id = ?",
+                        settings.getBasicSettings(),
+                        settings.getBranchSettings(),
+                        settings.getId());
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -1956,16 +2106,22 @@ public class InstituteService {
                     String p = tenant.getPlan().trim();
                     planName = p.substring(0, 1).toUpperCase() + p.substring(1).toLowerCase() + " Plan";
                 }
-                if (tenant.getStatus() != null) status = tenant.getStatus().substring(0, 1).toUpperCase() + tenant.getStatus().substring(1);
-                if (tenant.getMaxStudents() != null) maxStudents = tenant.getMaxStudents();
-                if (tenant.getMaxStaff() != null) maxStaff = tenant.getMaxStaff();
-                if (tenant.getDatabaseType() != null) dbMode = tenant.getDatabaseType().equalsIgnoreCase("dedicated") ? "Dedicated Database" : "Shared Multi-Tenant Database";
+                if (tenant.getStatus() != null)
+                    status = tenant.getStatus().substring(0, 1).toUpperCase() + tenant.getStatus().substring(1);
+                if (tenant.getMaxStudents() != null)
+                    maxStudents = tenant.getMaxStudents();
+                if (tenant.getMaxStaff() != null)
+                    maxStaff = tenant.getMaxStaff();
+                if (tenant.getDatabaseType() != null)
+                    dbMode = tenant.getDatabaseType().equalsIgnoreCase("dedicated") ? "Dedicated Database"
+                            : "Shared Multi-Tenant Database";
             }
         }
 
         if (jdbcTemplate != null && ("Basic Plan".equals(planName) || planName == null)) {
             try {
-                List<Map<String, Object>> tRows = jdbcTemplate.queryForList("SELECT plan, status, database_type FROM tenants LIMIT 1");
+                List<Map<String, Object>> tRows = jdbcTemplate
+                        .queryForList("SELECT plan, status, database_type FROM tenants LIMIT 1");
                 if (!tRows.isEmpty()) {
                     Map<String, Object> r = tRows.get(0);
                     if (r.get("plan") != null && !r.get("plan").toString().isBlank()) {
@@ -1977,10 +2133,12 @@ public class InstituteService {
                         status = s.substring(0, 1).toUpperCase() + s.substring(1).toLowerCase();
                     }
                     if (r.get("database_type") != null) {
-                        dbMode = "dedicated".equalsIgnoreCase(r.get("database_type").toString()) ? "Dedicated Database" : "Shared Multi-Tenant Database";
+                        dbMode = "dedicated".equalsIgnoreCase(r.get("database_type").toString()) ? "Dedicated Database"
+                                : "Shared Multi-Tenant Database";
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
         planInfo.put("planName", planName);
@@ -1988,13 +2146,14 @@ public class InstituteService {
         planInfo.put("maxStudents", maxStudents);
         planInfo.put("maxStaff", maxStaff);
         planInfo.put("databaseMode", dbMode);
-        planInfo.put("version", "Classivo CMS v2.4.0 PRO");
-        planInfo.put("supportEmail", "support@classivo.app");
+        planInfo.put("version", "LearnNexa CMS v2.4.0 PRO");
+        planInfo.put("supportEmail", "support@learnnexa.app");
 
         // Backup Settings
         Map<String, Object> backupInfo = new LinkedHashMap<>();
         backupInfo.put("gdriveBackupUrl", settings.getGdriveBackupUrl());
-        backupInfo.put("backupFrequency", settings.getBackupFrequency() != null ? settings.getBackupFrequency() : "Daily");
+        backupInfo.put("backupFrequency",
+                settings.getBackupFrequency() != null ? settings.getBackupFrequency() : "Daily");
         backupInfo.put("lastBackupAt", settings.getLastBackupAt());
 
         result.put("institute", instInfo);
@@ -2008,40 +2167,70 @@ public class InstituteService {
     @Transactional
     public String exportDatabaseSqlDump() {
         StringBuilder sql = new StringBuilder();
-        sql.append("-- Classivo Institute Management System Database Backup\n");
+        sql.append("-- LearnNexa Institute Management System Database Backup\n");
         sql.append("-- Generated At: ").append(LocalDateTime.now()).append("\n");
-        sql.append("-- Tenant Context: ").append(com.institute.tenant.TenantContext.getTenantId()).append("\n\n");
+        sql.append("-- Tenant Context: ").append(com.institute.tenant.TenantContext.getTenantId()).append("\n");
+        sql.append("-- Database Mode: ").append(com.institute.tenant.TenantContext.getDatabaseMode()).append("\n\n");
         sql.append("SET FOREIGN_KEY_CHECKS = 0;\n\n");
+
+        String tenantId = com.institute.tenant.TenantContext.getTenantId();
+        String dbMode = com.institute.tenant.TenantContext.getDatabaseMode();
+        boolean isDedicated = "dedicated".equalsIgnoreCase(dbMode);
 
         if (jdbcTemplate != null) {
             try {
                 List<String> tables = jdbcTemplate.queryForList(
-                    "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'",
-                    String.class
-                );
+                        "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'",
+                        String.class);
 
                 for (String table : tables) {
+                    // Do not dump tenants or tenant_file_metadata if in shared mode (they belong to
+                    // SuperAdmin)
+                    if (!isDedicated
+                            && ("tenants".equalsIgnoreCase(table) || "tenant_file_metadata".equalsIgnoreCase(table))) {
+                        continue;
+                    }
+
                     sql.append("-- Structure for table `").append(table).append("` --\n");
                     sql.append("DROP TABLE IF EXISTS `").append(table).append("`;\n");
 
-                    List<Map<String, Object>> showCreateTable = jdbcTemplate.queryForList("SHOW CREATE TABLE `" + table + "`");
+                    List<Map<String, Object>> showCreateTable = jdbcTemplate
+                            .queryForList("SHOW CREATE TABLE `" + table + "`");
                     if (!showCreateTable.isEmpty()) {
                         Object createStmtObj = showCreateTable.get(0).get("Create Table");
-                        if (createStmtObj == null) createStmtObj = showCreateTable.get(0).get("CREATE TABLE");
+                        if (createStmtObj == null)
+                            createStmtObj = showCreateTable.get(0).get("CREATE TABLE");
                         if (createStmtObj != null) {
                             sql.append(createStmtObj.toString()).append(";\n\n");
                         }
                     }
 
-                    List<Map<String, Object>> rows = jdbcTemplate.queryForList("SELECT * FROM `" + table + "`");
+                    List<Map<String, Object>> rows;
+                    if (isDedicated) {
+                        // DB-3 : Dedicated Database -> Whole database should export
+                        rows = jdbcTemplate.queryForList("SELECT * FROM `" + table + "`");
+                    } else {
+                        // DB-2 : Classivo_Shared_Tenants -> Filter with tenant_id = the particular
+                        // tenant id only
+                        boolean hasTenantIdCol = hasColumnInCurrentDatabase(table, "tenant_id");
+                        if (hasTenantIdCol) {
+                            rows = jdbcTemplate.queryForList("SELECT * FROM `" + table + "` WHERE tenant_id = ?",
+                                    tenantId);
+                        } else {
+                            rows = jdbcTemplate.queryForList("SELECT * FROM `" + table + "`");
+                        }
+                    }
+
                     if (!rows.isEmpty()) {
                         sql.append("-- Data for table `").append(table).append("` --\n");
                         for (Map<String, Object> row : rows) {
                             sql.append("INSERT INTO `").append(table).append("` (");
-                            String cols = row.keySet().stream().map(c -> "`" + c + "`").collect(Collectors.joining(", "));
+                            String cols = row.keySet().stream().map(c -> "`" + c + "`")
+                                    .collect(Collectors.joining(", "));
                             sql.append(cols).append(") VALUES (");
                             String vals = row.values().stream().map(v -> {
-                                if (v == null) return "NULL";
+                                if (v == null)
+                                    return "NULL";
                                 String s = v.toString().replace("'", "''").replace("\\", "\\\\");
                                 return "'" + s + "'";
                             }).collect(Collectors.joining(", "));
@@ -2062,9 +2251,21 @@ public class InstituteService {
             InstituteSetting s = getCurrentTenantSettings();
             s.setLastBackupAt(LocalDateTime.now());
             settingRepo.save(s);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         return sql.toString();
+    }
+
+    private boolean hasColumnInCurrentDatabase(String table, String column) {
+        try {
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?",
+                    Integer.class, table, column);
+            return count != null && count > 0;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     // ============ AUTO-ID GENERATION (Institute_model.php lines 750-849)
@@ -2292,7 +2493,8 @@ public class InstituteService {
         }
 
         Course course = batch.getCourseId() != null ? courseRepo.findById(batch.getCourseId()).orElse(null) : null;
-        String courseName = course != null ? course.getName() : (batch.getSubject() != null ? batch.getSubject() : "Course");
+        String courseName = course != null ? course.getName()
+                : (batch.getSubject() != null ? batch.getSubject() : "Course");
         String title = "Batch Starting Today";
         String message = "Batch '" + batch.getBatchName() + "' for " + courseName + " starts today.";
 
@@ -2430,8 +2632,10 @@ public class InstituteService {
 
         // Enforce past and future scheduling settings boundary
         InstituteSetting currentSettings = getCurrentTenantSettings();
-        boolean allowPast = currentSettings != null && currentSettings.getAllowSchedulePastDates() != null && currentSettings.getAllowSchedulePastDates() == 1;
-        boolean allowFuture = currentSettings != null && currentSettings.getAllowScheduleFutureDates() != null && currentSettings.getAllowScheduleFutureDates() == 1;
+        boolean allowPast = currentSettings != null && currentSettings.getAllowSchedulePastDates() != null
+                && currentSettings.getAllowSchedulePastDates() == 1;
+        boolean allowFuture = currentSettings != null && currentSettings.getAllowScheduleFutureDates() != null
+                && currentSettings.getAllowScheduleFutureDates() == 1;
         LocalDate today = LocalDate.now();
 
         if (classDate.isBefore(today) && !allowPast) {
@@ -2611,17 +2815,34 @@ public class InstituteService {
     }
 
     public List<Map<String, Object>> getCoursesForStaff(Long staffId) {
-        Set<Long> courseIds = getBatchesForStaff(staffId).stream()
+        List<Map<String, Object>> staffBatches = getBatchesForStaff(staffId);
+        List<Map<String, Object>> staffStudents = getStudentsForStaff(staffId);
+
+        Set<Long> courseIds = staffBatches.stream()
                 .map(batch -> batch.get("course_id"))
                 .filter(Objects::nonNull)
                 .map(value -> Long.valueOf(value.toString()))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        getStudentsForStaff(staffId).stream()
+        staffStudents.stream()
                 .map(student -> student.get("course_id"))
                 .filter(Objects::nonNull)
                 .map(value -> Long.valueOf(value.toString()))
                 .forEach(courseIds::add);
+
+        // Also include standard courses if staff has cross-grade subject batches (where course_id is null)
+        for (Map<String, Object> batch : staffBatches) {
+            Object sub = batch.get("subject");
+            if (batch.get("course_id") == null && sub != null && !sub.toString().trim().isEmpty()) {
+                String subName = sub.toString().trim().toLowerCase();
+                for (Course c : getAllCourses()) {
+                    if ("standard".equalsIgnoreCase(c.getCourseType()) && c.getSubjects() != null
+                            && c.getSubjects().toLowerCase().contains(subName)) {
+                        courseIds.add(c.getId());
+                    }
+                }
+            }
+        }
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (Long courseId : courseIds) {
@@ -2646,6 +2867,37 @@ public class InstituteService {
                 map.put("validFrom", course.getValidFrom());
                 map.put("valid_to", course.getValidTo());
                 map.put("validTo", course.getValidTo());
+                map.put("subjects", course.getSubjects());
+
+                Set<String> handled = new LinkedHashSet<>();
+                for (Map<String, Object> b : staffBatches) {
+                    Object bSub = b.get("subject");
+                    if (bSub != null && !bSub.toString().trim().isEmpty()) {
+                        Object bCourseId = b.get("course_id");
+                        if (bCourseId == null || bCourseId.toString().equals(String.valueOf(course.getId()))) {
+                            handled.add(bSub.toString().trim());
+                        }
+                    }
+                }
+                for (Map<String, Object> s : staffStudents) {
+                    Object sCourseId = s.get("course_id");
+                    if (sCourseId != null && sCourseId.toString().equals(String.valueOf(course.getId()))) {
+                        Object alloc = s.get("subject_allocations");
+                        if (alloc == null) alloc = s.get("subjectAllocations");
+                        if (alloc != null) {
+                            collectSubjectsFromAllocations(alloc, staffId, handled);
+                        }
+                        if (matchesStaff(s.get("instructor"), staffId)) {
+                            Object sel = s.get("selected_subjects");
+                            if (sel == null) sel = s.get("selectedSubjects");
+                            if (sel != null) {
+                                collectSubjectsFromJson(sel, handled);
+                            }
+                        }
+                    }
+                }
+                map.put("handled_subjects", new ArrayList<>(handled));
+                map.put("handledSubjects", new ArrayList<>(handled));
                 result.add(map);
             });
         }
@@ -2668,8 +2920,10 @@ public class InstituteService {
 
         // Enforce past and future scheduling settings boundary
         InstituteSetting currentSettings = getCurrentTenantSettings();
-        boolean allowPast = currentSettings != null && currentSettings.getAllowSchedulePastDates() != null && currentSettings.getAllowSchedulePastDates() == 1;
-        boolean allowFuture = currentSettings != null && currentSettings.getAllowScheduleFutureDates() != null && currentSettings.getAllowScheduleFutureDates() == 1;
+        boolean allowPast = currentSettings != null && currentSettings.getAllowSchedulePastDates() != null
+                && currentSettings.getAllowSchedulePastDates() == 1;
+        boolean allowFuture = currentSettings != null && currentSettings.getAllowScheduleFutureDates() != null
+                && currentSettings.getAllowScheduleFutureDates() == 1;
         LocalDate today = LocalDate.now();
 
         if (targetDate.isBefore(today) && !allowPast) {
@@ -2736,11 +2990,13 @@ public class InstituteService {
 
         if (course.getValidFrom() != null && classDate.isBefore(course.getValidFrom())) {
             throw new IllegalArgumentException(
-                    "Cannot schedule class for '" + course.getName() + "': Course is only valid starting from " + course.getValidFrom());
+                    "Cannot schedule class for '" + course.getName() + "': Course is only valid starting from "
+                            + course.getValidFrom());
         }
         if (course.getValidTo() != null && classDate.isAfter(course.getValidTo())) {
             throw new IllegalArgumentException(
-                    "Cannot schedule class for '" + course.getName() + "': Course validity ended on " + course.getValidTo());
+                    "Cannot schedule class for '" + course.getName() + "': Course validity ended on "
+                            + course.getValidTo());
         }
 
         java.time.DayOfWeek dow = classDate.getDayOfWeek();
@@ -2787,7 +3043,8 @@ public class InstituteService {
         if (!allowed) {
             String formattedDay = dayName.charAt(0) + dayName.substring(1).toLowerCase();
             throw new IllegalArgumentException(
-                    "Cannot schedule class for '" + course.getName() + "': It is configured as a " + course.getScheduleType()
+                    "Cannot schedule class for '" + course.getName() + "': It is configured as a "
+                            + course.getScheduleType()
                             + " course and cannot be scheduled on " + formattedDay + " (" + classDate + ").");
         }
     }
@@ -2809,7 +3066,9 @@ public class InstituteService {
             batchRepo.findById(scheduledClass.getBatchId()).ifPresent(batch -> {
                 map.put("batch_name", batch.getBatchName());
                 map.put("course_id", batch.getCourseId());
-                courseRepo.findById(batch.getCourseId()).ifPresent(course -> map.put("course_name", course.getName()));
+                if (batch.getCourseId() != null) {
+                    courseRepo.findById(batch.getCourseId()).ifPresent(course -> map.put("course_name", course.getName()));
+                }
             });
         }
 
@@ -2903,6 +3162,48 @@ public class InstituteService {
             }
         }
         return false;
+    }
+
+    private void collectSubjectsFromAllocations(Object subjectAllocationsObj, Long staffId, Set<String> handled) {
+        if (subjectAllocationsObj == null || staffId == null) return;
+        String jsonStr = subjectAllocationsObj.toString().trim();
+        if (jsonStr.isEmpty() || "null".equalsIgnoreCase(jsonStr)) return;
+        try {
+            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            Map<?, ?> allocs = mapper.readValue(jsonStr, Map.class);
+            if (allocs != null) {
+                for (Map.Entry<?, ?> entry : allocs.entrySet()) {
+                    if (entry.getValue() instanceof Map) {
+                        Map<?, ?> item = (Map<?, ?>) entry.getValue();
+                        Object inst = item.get("instructor");
+                        if (inst != null && matchesStaff(inst, staffId)) {
+                            handled.add(entry.getKey().toString().trim());
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void collectSubjectsFromJson(Object jsonArrayObj, Set<String> handled) {
+        if (jsonArrayObj == null) return;
+        String jsonStr = jsonArrayObj.toString().trim();
+        if (jsonStr.isEmpty() || "null".equalsIgnoreCase(jsonStr)) return;
+        try {
+            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            List<?> list = mapper.readValue(jsonStr, List.class);
+            if (list != null) {
+                for (Object item : list) {
+                    if (item != null && !item.toString().trim().isEmpty()) {
+                        handled.add(item.toString().trim());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            for (String part : jsonStr.split(",")) {
+                if (!part.trim().isEmpty()) handled.add(part.trim());
+            }
+        }
     }
 
     private String scheduleKey(ScheduledClass scheduledClass) {
@@ -3168,7 +3469,8 @@ public class InstituteService {
         if (data.get("followUpDate") != null && !data.get("followUpDate").toString().isBlank()) {
             try {
                 followUpDate = LocalDate.parse(data.get("followUpDate").toString().substring(0, 10));
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
         Enquiry enquiry = Enquiry.builder()
@@ -3235,7 +3537,8 @@ public class InstituteService {
             if (fVal != null && !fVal.toString().isBlank()) {
                 try {
                     existing.setFollowUpDate(LocalDate.parse(fVal.toString().substring(0, 10)));
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             } else {
                 existing.setFollowUpDate(null);
             }
@@ -3249,7 +3552,8 @@ public class InstituteService {
             }
         }
         if (data.containsKey("referenceSource")) {
-            existing.setReferenceSource(data.get("referenceSource") != null ? data.get("referenceSource").toString() : null);
+            existing.setReferenceSource(
+                    data.get("referenceSource") != null ? data.get("referenceSource").toString() : null);
         }
         if (data.containsKey("notes")) {
             existing.setNotes(data.get("notes") != null ? data.get("notes").toString() : null);

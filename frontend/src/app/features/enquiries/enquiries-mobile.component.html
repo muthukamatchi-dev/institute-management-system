@@ -13,16 +13,59 @@
     </button>
   </div>
 
+  <!-- KPI Summary Cards -->
+  <div class="grid grid-cols-2 gap-2 text-xs">
+    <div class="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 flex items-center gap-2.5 shadow-sm">
+      <div class="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
+        📊
+      </div>
+      <div>
+        <p class="text-[9px] font-black uppercase text-slate-400">Total</p>
+        <p class="text-base font-black text-slate-800 dark:text-white leading-tight">{{ totalCount }}</p>
+      </div>
+    </div>
+
+    <div class="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 flex items-center gap-2.5 shadow-sm">
+      <div class="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center text-sm font-bold shrink-0">
+        ✨
+      </div>
+      <div>
+        <p class="text-[9px] font-black uppercase text-slate-400">New Leads</p>
+        <p class="text-base font-black text-sky-600 dark:text-sky-400 leading-tight">{{ newCount }}</p>
+      </div>
+    </div>
+
+    <div class="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 flex items-center gap-2.5 shadow-sm">
+      <div class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-sm font-bold shrink-0">
+        ⏰
+      </div>
+      <div>
+        <p class="text-[9px] font-black uppercase text-slate-400">Follow-Ups</p>
+        <p class="text-base font-black text-amber-600 dark:text-amber-400 leading-tight">{{ followUpCount }}</p>
+      </div>
+    </div>
+
+    <div class="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 flex items-center gap-2.5 shadow-sm">
+      <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm font-bold shrink-0">
+        🎓
+      </div>
+      <div>
+        <p class="text-[9px] font-black uppercase text-slate-400">Converted</p>
+        <p class="text-base font-black text-emerald-600 dark:text-emerald-400 leading-tight">{{ convertedCount }}</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Search & Filter Bar -->
   <div class="space-y-2">
     <div class="relative">
       <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
-      <input type="text" [(ngModel)]="searchTerm" placeholder="Search candidate or phone..."
-        class="w-full pl-8 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-white">
+      <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onFilterChange()" placeholder="Search candidate, phone, email..."
+        class="w-full pl-8 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none">
     </div>
     <div class="flex gap-2">
-      <select [(ngModel)]="filterStatus"
-        class="flex-1 px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-bold">
+      <select [(ngModel)]="filterStatus" (change)="onFilterChange()"
+        class="flex-1 px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-bold outline-none cursor-pointer">
         <option value="">All Statuses</option>
         <option value="new">New</option>
         <option value="in-progress">In Progress</option>
@@ -30,14 +73,20 @@
         <option value="converted">Converted</option>
         <option value="closed">Closed</option>
       </select>
-      <select [(ngModel)]="filterType"
-        class="flex-1 px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-bold">
+      <select [(ngModel)]="filterType" (change)="onFilterChange()"
+        class="flex-1 px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-bold outline-none cursor-pointer">
         <option value="">All Modes</option>
-        <option value="walk-in">Walk-In</option>
-        <option value="phone">Phone</option>
-        <option value="online">Online</option>
-        <option value="referral">Referral</option>
+        <option value="walk-in">🚶 Walk-In</option>
+        <option value="phone">📞 Phone</option>
+        <option value="online">🌐 Online</option>
+        <option value="referral">👥 Referral</option>
       </select>
+    </div>
+    <div>
+      <app-searchable-select [options]="courseOptionsForFilter" placeholder="All Courses"
+        searchPlaceholder="Search courses..." labelKey="name" valueKey="id" [modelValue]="filterCourse"
+        (modelValueChange)="filterCourse = $event; onFilterChange()">
+      </app-searchable-select>
     </div>
   </div>
 

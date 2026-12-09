@@ -54,15 +54,51 @@ public class TenantService {
     // =============================================
 
     public List<Tenant> getAllTenants() {
-        return tenantRepository.findAllOrderByCreatedAtDesc();
+        String prevTenant = TenantContext.getCurrentTenant();
+        String prevMode = TenantContext.getDatabaseMode();
+        String prevId = TenantContext.getTenantId();
+        try {
+            TenantContext.setCurrentTenant("superadmin");
+            TenantContext.setDatabaseMode("system");
+            TenantContext.setTenantId("SYSTEM");
+            return tenantRepository.findAllOrderByCreatedAtDesc();
+        } finally {
+            TenantContext.setCurrentTenant(prevTenant);
+            TenantContext.setDatabaseMode(prevMode);
+            TenantContext.setTenantId(prevId);
+        }
     }
 
     public Optional<Tenant> getTenantById(Long id) {
-        return tenantRepository.findById(id);
+        String prevTenant = TenantContext.getCurrentTenant();
+        String prevMode = TenantContext.getDatabaseMode();
+        String prevId = TenantContext.getTenantId();
+        try {
+            TenantContext.setCurrentTenant("superadmin");
+            TenantContext.setDatabaseMode("system");
+            TenantContext.setTenantId("SYSTEM");
+            return tenantRepository.findById(id);
+        } finally {
+            TenantContext.setCurrentTenant(prevTenant);
+            TenantContext.setDatabaseMode(prevMode);
+            TenantContext.setTenantId(prevId);
+        }
     }
 
     public Optional<Tenant> getTenantByCode(String tenantCode) {
-        return tenantRepository.findByTenantCodeIgnoreCase(tenantCode);
+        String prevTenant = TenantContext.getCurrentTenant();
+        String prevMode = TenantContext.getDatabaseMode();
+        String prevId = TenantContext.getTenantId();
+        try {
+            TenantContext.setCurrentTenant("superadmin");
+            TenantContext.setDatabaseMode("system");
+            TenantContext.setTenantId("SYSTEM");
+            return tenantRepository.findByTenantCodeIgnoreCase(tenantCode);
+        } finally {
+            TenantContext.setCurrentTenant(prevTenant);
+            TenantContext.setDatabaseMode(prevMode);
+            TenantContext.setTenantId(prevId);
+        }
     }
 
     /**
@@ -71,49 +107,78 @@ public class TenantService {
      * 2. Tenant is active
      * 3. Trial not expired
      */
-    public Tenant validateTenantForLogin(String tenantCode) {
-        if (tenantCode != null) tenantCode = tenantCode.trim().toUpperCase();
-        
-        Optional<Tenant> tenantOpt = tenantRepository.findByTenantCodeIgnoreCase(tenantCode);
-        if (tenantOpt.isEmpty() && "DEFAULT".equalsIgnoreCase(tenantCode)) {
-            // Backward compatibility: allow default tenant even if tenants table is empty
-            return Tenant.builder()
-                    .tenantName("Default Institute")
-                    .tenantCode("default")
-                    .subdomain("default")
-                    .databaseType("shared")
-                    .status("active")
-                    .isTrialActive(false)
-                    .build();
+    public Tenant validateTenantForLogin(String identifier) {
+        if (identifier == null || identifier.trim().isEmpty()) {
+            identifier = "DEFAULT";
         }
-        Tenant tenant = tenantOpt
-                .orElseThrow(() -> new RuntimeException("Invalid institute code. Please check and try again."));
+        String clean = identifier.trim();
 
-        if (!"active".equalsIgnoreCase(tenant.getStatus())) {
-            throw new RuntimeException("This institute account has been deactivated. Please contact support.");
+        String prevTenant = TenantContext.getCurrentTenant();
+        String prevMode = TenantContext.getDatabaseMode();
+        String prevId = TenantContext.getTenantId();
+        try {
+            TenantContext.setCurrentTenant("superadmin");
+            TenantContext.setDatabaseMode("system");
+            TenantContext.setTenantId("SYSTEM");
+
+            // 1. By tenant_code
+            Optional<Tenant> tenantOpt = tenantRepository.findByTenantCodeIgnoreCase(clean);
+
+            // 2. By subdomain
+            if (tenantOpt.isEmpty()) {
+                tenantOpt = tenantRepository.findBySubdomainIgnoreCase(clean);
+            }
+
+            // 3. Subdomain normalization (replace spaces and underscores with hyphens)
+            if (tenantOpt.isEmpty()) {
+                String asSub = clean.toLowerCase().replace(" ", "-").replace("_", "-");
+                tenantOpt = tenantRepository.findBySubdomainIgnoreCase(asSub);
+            }
+
+            // 4. Code normalization (replace spaces and hyphens with underscores)
+            if (tenantOpt.isEmpty()) {
+                String asCode = clean.toUpperCase().replace(" ", "_").replace("-", "_");
+                tenantOpt = tenantRepository.findByTenantCodeIgnoreCase(asCode);
+            }
+
+            // 5. Tenant name matching
+            if (tenantOpt.isEmpty()) {
+                String asName = clean.replace("-", " ").replace("_", " ");
+                tenantOpt = tenantRepository.findByTenantNameIgnoreCase(asName);
+            }
+
+            if (tenantOpt.isEmpty() && "DEFAULT".equalsIgnoreCase(clean)) {
+                // Backward compatibility: allow default tenant even if tenants table is empty
+                return Tenant.builder()
+                        .tenantName("Default Institute")
+                        .tenantCode("DEFAULT")
+                        .subdomain("default")
+                        .databaseType("shared")
+                        .status("active")
+                        .isTrialActive(false)
+                        .build();
+            }
+
+            Tenant tenant = tenantOpt
+                    .orElseThrow(() -> new RuntimeException("Invalid institute code. Please check and try again."));
+
+            if (!"active".equalsIgnoreCase(tenant.getStatus())) {
+                throw new RuntimeException("This institute account has been deactivated. Please contact support.");
+            }
+
+            return tenant;
+        } finally {
+            TenantContext.setCurrentTenant(prevTenant);
+            TenantContext.setDatabaseMode(prevMode);
+            TenantContext.setTenantId(prevId);
         }
-
-        // We now allow login even if trial is expired (read-only mode)
-        // Validation logic will be handled by interceptors/filters based on tenant state
-        
-        return tenant;
     }
 
     /**
      * Validates a tenant by subdomain for login.
      */
     public Tenant validateTenantBySubdomain(String subdomain) {
-        final String searchSubdomain = subdomain != null ? subdomain.trim().toLowerCase() : null;
-        
-        Optional<Tenant> tenantOpt = tenantRepository.findBySubdomainIgnoreCase(searchSubdomain);
-        Tenant tenant = tenantOpt
-                .orElseThrow(() -> new RuntimeException("Institute not found for subdomain: " + searchSubdomain));
-
-        if (!"active".equalsIgnoreCase(tenant.getStatus())) {
-            throw new RuntimeException("This institute account has been deactivated. Please contact support.");
-        }
-        
-        return tenant;
+        return validateTenantForLogin(subdomain);
     }
 
     /**
@@ -205,92 +270,31 @@ public class TenantService {
                 .maxStaff(50)
                 .build();
 
-        // For dedicated mode, set database name
+        // For dedicated mode, set database name as <tenant_name>_<tenantCode>
+        String targetDbName;
         if ("dedicated".equalsIgnoreCase(databaseType)) {
-            String dbName = "ims_" + tenantCode.toLowerCase() + "_db";
-            tenant.setDatabaseName(dbName);
-            // Create the database for dedicated tenants
-            databaseProvisioningService.createDatabaseIfMissing(dbName);
+            targetDbName = databaseProvisioningService.buildDedicatedDatabaseName(tenantName, tenantCode);
+            tenant.setDatabaseName(targetDbName);
+            // Create the database and execute schema.sql for dedicated tenants
+            databaseProvisioningService.createDatabaseIfMissing(targetDbName);
+        } else {
+            targetDbName = "Classivo_Shared_Tenants";
         }
 
+        // 1. Save tenant record to DB-1 (superadmin_classivo_tenants.tenants)
         tenantRepository.save(tenant);
 
-        // 2. Set tenant context for creating tenant-specific data
-        String previousTenant = TenantContext.getCurrentTenant();
-        String previousMode = TenantContext.getDatabaseMode();
-        String previousTenantId = TenantContext.getTenantId();
-        try {
-            if ("dedicated".equalsIgnoreCase(databaseType) && tenant.getDatabaseName() != null) {
-                TenantContext.setCurrentTenant(tenant.getDatabaseName());
-                TenantContext.setDatabaseMode("dedicated");
-                TenantContext.setTenantId(tenantCode);
-            } else {
-                TenantContext.setCurrentTenant("default"); // shared DB
-                TenantContext.setDatabaseMode("shared");
-                TenantContext.setTenantId(tenantCode);
-            }
-
-            // 3. Create admin role for this tenant (if not exists)
-            Role adminRole = roleRepository.findByRoleNameAndTenantId("Admin", tenantCode)
-                    .orElseGet(() -> {
-                        Role r = Role.builder().roleName("Admin").tenantId(tenantCode).createdAt(LocalDateTime.now()).build();
-                        return roleRepository.save(r);
-                    });
-
-            // 4. Create admin user for this tenant
-            User adminUser = User.builder()
-                    .username(adminUsername)
-                    .password(passwordEncoder.encode(adminPassword))
-                    .email(adminEmail)
-                    .fullName(adminName)
-                    .roleId(adminRole.getId())
-                    .status("active")
-                    .createdAt(LocalDateTime.now())
-                    .tenantId(tenantCode)
-                    .build();
-            userRepository.save(adminUser);
-
-            // 5. Create default institute settings for this tenant
-            InstituteSetting settings = InstituteSetting.builder()
-                    .id(null) // auto-generate
-                    .name(tenantName)
-                    .instituteName(tenantName)
-                    .email(adminEmail)
-                    .phone(adminPhone)
-                    .regPrefix("STU")
-                    .regStartFrom("1")
-                    .regLastNumber("0")
-                    .regMode("auto")
-                    .staffIdPrefix("STF")
-                    .staffIdStartFrom("1")
-                    .staffIdLastNumber("0")
-                    .staffIdMode("auto")
-                    .courseIdPrefix("CRS")
-                    .courseIdStartFrom("1")
-                    .courseIdLastNumber("0")
-                    .courseIdMode("auto")
-                    .tenantId(tenantCode)
-                    .updatedAt(LocalDateTime.now())
-                    .build();
-            instituteSettingRepository.save(settings);
-
-            // 6. Create default branch for this tenant
-            Branch branch = Branch.builder()
-                    .name("Main Branch")
-                    .code("MAIN")
-                    .isMain(true)
-                    .status("Active")
-                    .createdAt(LocalDateTime.now())
-                    .updatedAt(LocalDateTime.now())
-                    .tenantId(tenantCode)
-                    .build();
-            branchRepository.save(branch);
-
-        } finally {
-            TenantContext.setCurrentTenant(previousTenant);
-            TenantContext.setDatabaseMode(previousMode);
-            TenantContext.setTenantId(previousTenantId);
-        }
+        // 2. Provision initial tenant records (Admin role, admin user, settings, branch) directly in target database
+        databaseProvisioningService.provisionTenantInitialData(
+            targetDbName,
+            tenantCode,
+            tenantName,
+            adminUsername,
+            passwordEncoder.encode(adminPassword),
+            adminEmail,
+            adminPhone,
+            adminName
+        );
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("tenant_id", tenant.getId());
@@ -340,6 +344,26 @@ public class TenantService {
             tenant.setIsTrialActive(false);
         }
 
+        // Database mode (shared vs dedicated)
+        if (request.containsKey("database_type")) {
+            String newMode = (String) request.get("database_type");
+            if (newMode != null) {
+                if ("dedicated".equalsIgnoreCase(newMode)) {
+                    String dbName = databaseProvisioningService.buildDedicatedDatabaseName(tenant.getTenantName(), tenant.getTenantCode());
+                    tenant.setDatabaseType("dedicated");
+                    tenant.setDatabaseName(dbName);
+                    databaseProvisioningService.createDatabaseIfMissing(dbName);
+                    databaseProvisioningService.syncTenantDataToDedicated(dbName, tenant.getTenantCode());
+                } else if ("shared".equalsIgnoreCase(newMode)) {
+                    tenant.setDatabaseType("shared");
+                    tenant.setDatabaseName(null);
+                }
+            }
+        } else if ("dedicated".equalsIgnoreCase(tenant.getDatabaseType()) && tenant.getDatabaseName() != null) {
+            databaseProvisioningService.createDatabaseIfMissing(tenant.getDatabaseName());
+            databaseProvisioningService.syncTenantDataToDedicated(tenant.getDatabaseName(), tenant.getTenantCode());
+        }
+
         return tenantRepository.save(tenant);
     }
 
@@ -368,10 +392,11 @@ public class TenantService {
                 .orElseThrow(() -> new RuntimeException("Tenant not found"));
 
         if ("dedicated".equalsIgnoreCase(newMode)) {
-            String dbName = "ims_" + tenant.getTenantCode().toLowerCase() + "_db";
+            String dbName = databaseProvisioningService.buildDedicatedDatabaseName(tenant.getTenantName(), tenant.getTenantCode());
             tenant.setDatabaseType("dedicated");
             tenant.setDatabaseName(dbName);
             databaseProvisioningService.createDatabaseIfMissing(dbName);
+            databaseProvisioningService.syncTenantDataToDedicated(dbName, tenant.getTenantCode());
         } else {
             tenant.setDatabaseType("shared");
             tenant.setDatabaseName(null);
@@ -421,18 +446,31 @@ public class TenantService {
      * Get dashboard stats for super admin.
      */
     public Map<String, Object> getSuperAdminStats() {
-        Map<String, Object> stats = new LinkedHashMap<>();
-        List<Tenant> all = tenantRepository.findAll();
+        String prevTenant = TenantContext.getCurrentTenant();
+        String prevMode = TenantContext.getDatabaseMode();
+        String prevId = TenantContext.getTenantId();
+        try {
+            TenantContext.setCurrentTenant("superadmin");
+            TenantContext.setDatabaseMode("system");
+            TenantContext.setTenantId("SYSTEM");
 
-        stats.put("total_tenants", all.size());
-        stats.put("active_tenants", all.stream().filter(t -> "active".equalsIgnoreCase(t.getStatus())).count());
-        stats.put("inactive_tenants", all.stream().filter(t -> "inactive".equalsIgnoreCase(t.getStatus())).count());
-        stats.put("trial_active", all.stream().filter(t -> Boolean.TRUE.equals(t.getIsTrialActive()) && !t.isTrialExpired()).count());
-        stats.put("trial_expired", all.stream().filter(Tenant::isTrialExpired).count());
-        stats.put("shared_tenants", all.stream().filter(t -> "shared".equalsIgnoreCase(t.getDatabaseType())).count());
-        stats.put("dedicated_tenants", all.stream().filter(t -> "dedicated".equalsIgnoreCase(t.getDatabaseType())).count());
+            Map<String, Object> stats = new LinkedHashMap<>();
+            List<Tenant> all = tenantRepository.findAll();
 
-        return stats;
+            stats.put("total_tenants", all.size());
+            stats.put("active_tenants", all.stream().filter(t -> "active".equalsIgnoreCase(t.getStatus())).count());
+            stats.put("inactive_tenants", all.stream().filter(t -> "inactive".equalsIgnoreCase(t.getStatus())).count());
+            stats.put("trial_active", all.stream().filter(t -> Boolean.TRUE.equals(t.getIsTrialActive()) && !t.isTrialExpired()).count());
+            stats.put("trial_expired", all.stream().filter(Tenant::isTrialExpired).count());
+            stats.put("shared_tenants", all.stream().filter(t -> "shared".equalsIgnoreCase(t.getDatabaseType())).count());
+            stats.put("dedicated_tenants", all.stream().filter(t -> "dedicated".equalsIgnoreCase(t.getDatabaseType())).count());
+
+            return stats;
+        } finally {
+            TenantContext.setCurrentTenant(prevTenant);
+            TenantContext.setDatabaseMode(prevMode);
+            TenantContext.setTenantId(prevId);
+        }
     }
 
     /**

@@ -34,6 +34,7 @@ public class OperationsService {
     private final UserRepository userRepo;
     private final ScheduledClassRepository scheduledClassRepo;
     private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
 
     public OperationsService(FeeRepository feeRepo, ReceiptRepository receiptRepo,
                              AttendanceRepository attendanceRepo, StudentRepository studentRepo,
@@ -42,7 +43,8 @@ public class OperationsService {
                              ExpenseRepository expenseRepo, ActivityLogRepository activityLogRepo,
                              NotificationRepository notificationRepo, UserRepository userRepo,
                              ScheduledClassRepository scheduledClassRepo,
-                             PasswordEncoder passwordEncoder) {
+                             PasswordEncoder passwordEncoder,
+                             EmailService emailService) {
         this.feeRepo = feeRepo;
         this.receiptRepo = receiptRepo;
         this.attendanceRepo = attendanceRepo;
@@ -58,6 +60,7 @@ public class OperationsService {
         this.userRepo = userRepo;
         this.scheduledClassRepo = scheduledClassRepo;
         this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
     }
 
     // ============ FEES (Operations_model.php lines 7-65) ============
@@ -323,6 +326,7 @@ public class OperationsService {
         Long staffId = extractLong(data, "staff_id");
         Long classId = data.containsKey("scheduled_class_id") ? extractLong(data, "scheduled_class_id") : extractLong(data, "class_id");
         String description = (String) data.getOrDefault("description", null);
+        ScheduledClass scheduledClass = (classId != null) ? scheduledClassRepo.findById(classId).orElse(null) : null;
 
         for (Map<String, Object> record : records) {
             Long studentId = extractLong(record, "student_id");
@@ -350,6 +354,17 @@ public class OperationsService {
             attendance.setStaffId(staffId);
             attendance.setScheduledClassId(classId);
             attendanceRepo.save(attendance);
+
+            // Trigger email alert if marked absent
+            if ("absent".equalsIgnoreCase(status) && studentId != null) {
+                try {
+                    studentRepo.findById(studentId).ifPresent(student -> {
+                        emailService.sendAttendanceAbsenceAlert(student, scheduledClass, dateStr, remarks);
+                    });
+                } catch (Exception ex) {
+                    org.slf4j.LoggerFactory.getLogger(OperationsService.class).error("Failed to send absence alert for student {}: {}", studentId, ex.getMessage());
+                }
+            }
         }
 
         return true;
@@ -666,6 +681,9 @@ public class OperationsService {
     public List<Map<String, Object>> getExpenseStats(Map<String, String> filters) {
         LocalDate[] range = parseDateRange(filters);
         List<Object[]> stats = expenseRepo.getExpenseStatsByCategoryBetween(range[0], range[1]);
+        if (stats == null || stats.isEmpty()) {
+            stats = expenseRepo.getExpenseStatsByCategory();
+        }
         List<Map<String, Object>> result = new ArrayList<>();
         for (Object[] row : stats) {
             Map<String, Object> map = new LinkedHashMap<>();
@@ -744,6 +762,22 @@ public class OperationsService {
                         from = LocalDate.of(fiscalStartYear, 4, 1);
                         to = from.plusYears(1).minusDays(1);
                     }
+                    case "this_year" -> {
+                        from = LocalDate.of(today.getYear(), 1, 1);
+                        to = today;
+                    }
+                    case "last_6_months" -> {
+                        from = today.minusMonths(6);
+                        to = today;
+                    }
+                    case "last_12_months" -> {
+                        from = today.minusMonths(12);
+                        to = today;
+                    }
+                    case "all_time" -> {
+                        from = LocalDate.of(2020, 1, 1);
+                        to = today.plusDays(1);
+                    }
                     default -> {
                     }
                 }
@@ -763,7 +797,7 @@ public class OperationsService {
         }
 
         if (from == null) {
-            from = LocalDate.now().minusMonths(1);
+            from = LocalDate.now().minusMonths(6);
         }
         return new LocalDate[] { from, to };
     }

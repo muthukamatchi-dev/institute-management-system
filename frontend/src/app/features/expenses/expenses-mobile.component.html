@@ -1,28 +1,45 @@
 <!-- Mobile Expenses Template -->
 <div class="m-expenses p-3 pb-24 space-y-4">
-  <!-- Header -->
+  <!-- Header with Actions -->
   <div class="flex items-center justify-between">
     <div>
       <h2 class="text-xl font-bold text-slate-800 dark:text-white">Expenses</h2>
       <p class="text-xs text-slate-500">Track institute expenditures</p>
     </div>
-    <div class="flex items-center gap-2">
-      <button (click)="triggerImport()" class="px-3 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs shadow-sm">
+    <div class="flex items-center gap-1.5">
+      <button (click)="exportToExcel()" class="p-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold" title="Export Excel">
+        📊
+      </button>
+      <button (click)="exportToPDF()" class="p-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold" title="Export PDF">
+        📑
+      </button>
+      <button (click)="triggerImport()" class="px-2.5 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs shadow-sm">
         📥 Import
       </button>
-      <button (click)="openAddModal()" class="px-3.5 py-2 bg-indigo-600 text-white rounded-xl font-bold text-xs shadow-md">
-        + New Expense
+      <button (click)="openAddModal()" class="px-3 py-2 bg-indigo-600 text-white rounded-xl font-bold text-xs shadow-md">
+        + New
       </button>
     </div>
   </div>
 
-  <!-- Total Summary Card -->
-  <div class="bg-gradient-to-r from-rose-500 to-indigo-600 p-4 rounded-2xl text-white shadow-md flex justify-between items-center">
-    <div>
-      <p class="text-[10px] uppercase tracking-widest font-black opacity-80">Total Expenditure</p>
-      <h3 class="text-2xl font-black mt-0.5">₹{{ getTotalExpenses() | number }}</h3>
+  <!-- Total Summary Card & Category Stats -->
+  <div class="space-y-2">
+    <div class="bg-gradient-to-r from-rose-500 to-indigo-600 p-4 rounded-2xl text-white shadow-md flex justify-between items-center">
+      <div>
+        <p class="text-[10px] uppercase tracking-widest font-black opacity-80">Total Expenditure</p>
+        <h3 class="text-2xl font-black mt-0.5">₹{{ getTotalExpenses() | number }}</h3>
+      </div>
+      <span class="text-3xl opacity-80">💰</span>
     </div>
-    <span class="text-3xl opacity-80">💰</span>
+
+    <!-- Quick Category Breakdown -->
+    <div *ngIf="stats && stats.length > 0" class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div *ngFor="let s of stats.slice(0, 4)" class="flex-shrink-0 bg-white dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-100 dark:border-slate-700 shadow-sm min-w-[110px]">
+        <p class="text-[9px] font-black uppercase text-slate-400 truncate">{{ s.category }}</p>
+        <p class="text-xs font-black text-slate-800 dark:text-white">₹{{ s.total_amount | number }}</p>
+        <p class="text-[8px] text-slate-400 font-bold">{{ s.transaction_count }} txn</p>
+      </div>
+    </div>
   </div>
 
   <!-- Filters Bar -->

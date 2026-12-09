@@ -37,7 +37,7 @@ export class LoginComponent implements OnInit {
 
     if (this.isMainDomain) {
       // Main domain — redirect to find-institute page unless super admin
-      this.tenantName = 'Classivo';
+      this.tenantName = 'LearnNexa';
       this.tenantLoading = false;
     } else {
       // Tenant subdomain — load tenant branding

@@ -1,9 +1,15 @@
 <!-- Mobile Dashboard Template -->
 <div class="m-dash">
-  <!-- Greeting -->
-  <div class="m-dash-greeting">
-    <p class="m-dash-hello">Hello, {{ currentUser?.name || 'Admin' }} 👋</p>
-    <p class="m-dash-date">{{ today }}</p>
+  <!-- Greeting & Range Selector -->
+  <div class="m-dash-greeting flex items-center justify-between gap-2">
+    <div>
+      <p class="m-dash-hello">Hello, {{ currentUser?.name || 'Admin' }} 👋</p>
+      <p class="m-dash-date">{{ today }}</p>
+    </div>
+    <select [(ngModel)]="selectedRange" (change)="onRangeChange($event)"
+      class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none shadow-sm cursor-pointer">
+      <option *ngFor="let r of ranges" [value]="r.id">{{ r.name }}</option>
+    </select>
   </div>
 
   <!-- Quick Stats -->
@@ -156,9 +162,71 @@
           Next →
         </button>
       </div>
-    </div>
   </div>
 </div>
+
+<!-- Fee Reminder Popup Modal -->
+<app-modal [isOpen]="isReminderPopupOpen" title="Fee Collection Reminders" [showFooter]="false"
+    (onClose)="isReminderPopupOpen = false">
+    <div class="space-y-4 text-xs">
+        <!-- Alert Header -->
+        <div class="flex items-center gap-3 p-3.5 bg-amber-50 dark:bg-amber-900/20 rounded-2xl border border-amber-200 dark:border-amber-800/50">
+            <div class="w-10 h-10 bg-amber-100 dark:bg-amber-900/40 rounded-xl flex items-center justify-center text-xl shrink-0">
+                🔔
+            </div>
+            <div>
+                <h4 class="font-black text-amber-900 dark:text-amber-100 text-xs">Pending Fee Reminders</h4>
+                <p class="text-[10px] text-amber-700/80 dark:text-amber-400/80 font-medium mt-0.5">
+                    {{ dueReminders.length }} student{{ dueReminders.length > 1 ? 's' : '' }} with fee reminders due.
+                </p>
+            </div>
+        </div>
+
+        <!-- Student List -->
+        <div class="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+            <div *ngFor="let r of dueReminders"
+                class="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 shadow-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+                            [class.bg-rose-100]="r.isOverdue" [class.text-rose-600]="r.isOverdue"
+                            [class.dark:bg-rose-900/30]="r.isOverdue" [class.dark:text-rose-400]="r.isOverdue"
+                            [class.bg-primary-100]="!r.isOverdue" [class.text-primary-600]="!r.isOverdue">
+                            {{ r.studentName?.charAt(0) }}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-bold text-slate-800 dark:text-white truncate">{{ r.studentName }}</p>
+                            <p class="text-[9px] text-slate-400 font-bold uppercase truncate">
+                                {{ r.regNumber || '' }}{{ r.regNumber && r.courseName ? ' • ' : '' }}{{ r.courseName }}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <p class="font-black text-sm" [class.text-rose-600]="r.isOverdue" [class.text-primary-600]="!r.isOverdue">
+                            ₹{{ r.dueAmount | number }}
+                        </p>
+                        <p class="text-[9px] font-bold uppercase" [class.text-rose-500]="r.isOverdue" [class.text-slate-400]="!r.isOverdue">
+                            {{ r.isOverdue ? 'OVERDUE' : (r.periodLabel || 'Due') }}
+                        </p>
+                    </div>
+                </div>
+                <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-[10px]">
+                    <span class="text-slate-400">Total Bal: <strong class="text-slate-600 dark:text-slate-300">₹{{ r.balanceAmount | number }}</strong></span>
+                    <span class="font-bold px-2 py-0.5 rounded-lg"
+                        [class.bg-rose-50]="r.isOverdue" [class.text-rose-600]="r.isOverdue"
+                        [class.bg-slate-100]="!r.isOverdue" [class.text-slate-500]="!r.isOverdue">
+                        📅 {{ r.reminderDate }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <button (click)="isReminderPopupOpen = false"
+            class="w-full py-3 bg-primary-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-md">
+            Acknowledged ✓
+        </button>
+    </div>
+</app-modal>
 
 <style>
   .m-dash { padding: 16px; padding-bottom: 80px; }

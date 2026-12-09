@@ -1,32 +1,330 @@
 <!-- Mobile Exam Entries Template -->
-<div class="m-exam-entries p-3 pb-24 space-y-4">
-  <div class="flex items-center justify-between">
+<div class="m-exam-entries p-3.5 pb-24 space-y-4">
+  <!-- Top Header with Actions -->
+  <div class="flex items-center justify-between gap-2">
     <div>
-      <h2 class="text-xl font-bold text-slate-800 dark:text-white">Exam Entries</h2>
-      <p class="text-xs text-slate-500">Student hall tickets & marks entry</p>
+      <h2 class="text-xl font-black text-slate-800 dark:text-white">Exam Entries</h2>
+      <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Marks & Grade Sheets</p>
     </div>
-    <button (click)="openCreateModal()" class="px-3.5 py-2 bg-indigo-600 text-white rounded-xl font-bold text-xs shadow-md">
-      + New Entry
-    </button>
+    <div class="flex items-center gap-1.5">
+      <!-- Mobile Header Export Excel -->
+      <div class="relative export-menu-container">
+        <button (click)="toggleExportDropdown('excel', $event)"
+          class="p-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 rounded-xl text-xs font-bold"
+          title="Export Excel">
+          📊
+        </button>
+        <div *ngIf="openExportDropdown === 'excel'"
+          class="absolute right-0 mt-1 w-64 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 p-1.5 z-50">
+          <div
+            class="px-2 py-1 text-[9px] font-black uppercase text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
+            Export Excel</div>
+          <button (click)="exportToExcel('student')"
+            class="w-full text-left p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-white">
+            1. Per Student ScoreSheet
+            <p class="text-[9px] text-slate-400 font-normal">Reg # • Name • Total • Remarks</p>
+          </button>
+          <button (click)="exportToExcel('questions')"
+            class="w-full text-left p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-white">
+            2. Per Student & Questions
+            <p class="text-[9px] text-slate-400 font-normal">Reg # • Name • Q1..Qn • Total • Remarks</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Header Export PDF -->
+      <div class="relative export-menu-container">
+        <button (click)="toggleExportDropdown('pdf', $event)"
+          class="p-2 bg-rose-50 dark:bg-rose-950/40 text-rose-600 rounded-xl text-xs font-bold" title="Export PDF">
+          📑
+        </button>
+        <div *ngIf="openExportDropdown === 'pdf'"
+          class="absolute right-0 mt-1 w-64 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 p-1.5 z-50">
+          <div
+            class="px-2 py-1 text-[9px] font-black uppercase text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
+            Export PDF</div>
+          <button (click)="exportToPDF('student')"
+            class="w-full text-left p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-white">
+            1. Per Student ScoreSheet
+            <p class="text-[9px] text-slate-400 font-normal">Reg # • Name • Total • Remarks</p>
+          </button>
+          <button (click)="exportToPDF('questions')"
+            class="w-full text-left p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-white">
+            2. Per Student & Questions
+            <p class="text-[9px] text-slate-400 font-normal">Reg # • Name • Q1..Qn • Total • Remarks</p>
+          </button>
+        </div>
+      </div>
+
+      <button (click)="openCreateModal()"
+        class="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-black text-xs uppercase tracking-wider shadow-md shadow-primary-500/20 flex items-center gap-1">
+        <span>+</span> Entry
+      </button>
+    </div>
   </div>
 
-  <input type="text" [(ngModel)]="entrySearchTerm" placeholder="Search exam entries..." 
-         class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-800 dark:text-white shadow-sm">
+  <!-- Horizontal Scrollable Course Selection Pills -->
+  <div class="space-y-1.5">
+    <div class="flex items-center justify-between px-1">
+      <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Select Course</span>
+      <span *ngIf="selectedCourse" class="text-[10px] font-bold text-primary-600">{{ selectedCourse.name }}</span>
+    </div>
+    <div class="flex gap-2 overflow-x-auto pb-1.5 scrollbar-none">
+      <button *ngFor="let course of filteredCourses" (click)="selectCourse(course)"
+        [class.bg-primary-600]="selectedCourse?.id === course.id" [class.text-white]="selectedCourse?.id === course.id"
+        [class.bg-white]="selectedCourse?.id !== course.id" [class.dark:bg-slate-800]="selectedCourse?.id !== course.id"
+        [class.text-slate-700]="selectedCourse?.id !== course.id"
+        [class.dark:text-slate-200]="selectedCourse?.id !== course.id"
+        class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-xs border border-slate-200 dark:border-slate-700 transition-all shrink-0">
+        {{ course.name }}
+      </button>
+    </div>
+  </div>
 
-  <div class="space-y-3">
-    <div *ngFor="let entry of filteredEntries" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-2">
-      <div class="flex justify-between items-start">
-        <div>
-          <h3 class="font-bold text-slate-800 dark:text-white text-sm">{{ entry.title }}</h3>
-          <p class="text-xs text-slate-500">{{ entry.exam_date | date:'dd-MM-yyyy' }}</p>
-        </div>
-        <span class="px-2.5 py-1 bg-indigo-100 text-indigo-700 rounded-full text-xs font-bold">
-          {{ entry.total_marks }} Marks
-        </span>
+  <!-- Subject Filter & Search Bar -->
+  <div *ngIf="selectedCourse" class="space-y-2">
+    <div class="flex items-center gap-2">
+      <select *ngIf="isCourseStandard(selectedCourse)" [(ngModel)]="selectedSubject" (change)="loadEntries()"
+        class="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none flex-1">
+        <option value="">All Subjects</option>
+        <option *ngFor="let sub of parseCourseSubjects(selectedCourse.subjects)" [value]="sub.name || sub">{{ sub.name
+          || sub }}</option>
+      </select>
+
+      <div class="relative flex-1">
+        <input type="text" [(ngModel)]="entrySearchTerm" placeholder="Search entry title..."
+          class="w-full pl-8 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-white">
+        <span class="absolute left-2.5 top-2.5 text-slate-400 text-xs">🔍</span>
       </div>
     </div>
-    <div *ngIf="filteredEntries.length === 0" class="text-center py-6 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl">
-      No exam entries found.
+  </div>
+
+  <!-- Entries Cards List -->
+  <div class="space-y-3">
+    <div *ngFor="let entry of filteredEntries"
+      class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
+
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <span *ngIf="entry.subject"
+            class="px-2 py-0.5 bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 rounded-md text-[9px] font-black uppercase">
+            {{ entry.subject }}
+          </span>
+          <h3 class="text-sm font-black text-slate-800 dark:text-white mt-1">{{ entry.title }}</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            📅 {{ (entry.exam_date | date:'dd-MM-yyyy') || 'Date' }} • {{ entry.question_count || 0 }} Questions
+          </p>
+        </div>
+        <div class="text-right">
+          <span
+            class="px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-bold">
+            {{ entry.total_marks }} Marks
+          </span>
+          <div class="flex items-center justify-end gap-1 mt-2">
+            <button (click)="editEntry(entry)" class="p-1 bg-slate-50 dark:bg-slate-700 rounded text-xs"
+              title="Edit">✏️</button>
+            <button (click)="viewEntry(entry)" class="p-1 bg-slate-50 dark:bg-slate-700 rounded text-xs"
+              title="View">👁️</button>
+            <button (click)="deleteEntry(entry.id)"
+              class="p-1 bg-rose-50 dark:bg-rose-950/40 text-rose-600 rounded text-xs" title="Delete">🗑️</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-xs">
+        <span class="text-slate-500 font-bold">Students Graded: {{ entry.student_count || 0 }}</span>
+        <button (click)="editEntry(entry)" class="text-primary-600 font-black uppercase text-[11px] hover:underline">
+          Edit Marks →
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="filteredEntries.length === 0"
+      class="py-10 text-center bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-4">
+      <div class="text-3xl mb-2">📊</div>
+      <p class="text-xs font-bold text-slate-400">No exam entries recorded.</p>
+      <button (click)="openCreateModal()" class="mt-2 text-xs font-black text-primary-600 uppercase hover:underline">
+        + Create Exam Entry
+      </button>
     </div>
   </div>
+
+  <!-- MODAL 1: Create / Edit Exam Entry -->
+  <app-modal [isOpen]="isCreateModalOpen" (onClose)="isCreateModalOpen = false" (onSubmit)="saveEntry()"
+    [title]="newEntry.id ? 'Edit Marks Entry' : 'New Exam Entry'"
+    [actionLabel]="newEntry.id ? 'Update Entry' : 'Save Marks Entry'" size="full">
+
+    <div class="space-y-3.5 p-1 text-xs">
+      <div>
+        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Entry Title *</label>
+        <input type="text" [(ngModel)]="newEntry.title" placeholder="e.g. Assessment 1 - Mid Term"
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Course</label>
+          <select [(ngModel)]="newEntry.course_id" (change)="onCourseChange()"
+            class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+            <option *ngFor="let c of courses" [value]="c.id">{{ c.name }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Exam Date</label>
+          <input type="date" [(ngModel)]="newEntry.exam_date"
+            class="w-full px-2 py-2 bg-slate-50 dark:bg-slate-800 border rounded-xl font-bold">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Total Marks</label>
+          <input type="number" [(ngModel)]="newEntry.total_marks"
+            class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border rounded-xl font-bold">
+        </div>
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Question
+            Count</label>
+          <input type="number" [(ngModel)]="newEntry.question_count" (change)="onQuestionCountChange()"
+            class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border rounded-xl font-bold">
+        </div>
+      </div>
+
+      <!-- Mark Allocation & Equal Split -->
+      <div class="p-2.5 bg-slate-50 dark:bg-slate-800 rounded-xl space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-black uppercase text-slate-500">Max Marks Per Question</span>
+          <button type="button" (click)="distributeMarksEqually()"
+            class="px-2 py-1 bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 rounded-lg text-[10px] font-bold">
+            Split Equally
+          </button>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto pb-1">
+          <div *ngFor="let mm of questionMaxMarks; let qi = index" class="shrink-0 text-center">
+            <span class="text-[9px] font-bold text-slate-400 block">Q{{ qi + 1 }}</span>
+            <input type="number" [(ngModel)]="questionMaxMarks[qi]"
+              class="w-12 px-1 py-1 bg-white dark:bg-slate-900 border rounded text-center text-xs font-bold">
+          </div>
+        </div>
+      </div>
+
+      <!-- Student Selection -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-black text-slate-500 uppercase tracking-wider">Select Candidates</span>
+          <div class="flex gap-2 text-xs">
+            <button type="button" (click)="selectionType = 'batch'" [class.font-black]="selectionType === 'batch'"
+              class="text-primary-600">By Batch</button>
+            <button type="button" (click)="selectionType = 'student'" [class.font-black]="selectionType === 'student'"
+              class="text-primary-600">By Student</button>
+          </div>
+        </div>
+
+        <!-- If By Batch -->
+        <div *ngIf="selectionType === 'batch'" class="flex flex-wrap gap-1.5">
+          <button type="button" *ngFor="let b of getFilteredBatchesForCourse()" (click)="onBatchToggle(b.id)"
+            [class.bg-primary-600]="selectedBatchIds[b.id]" [class.text-white]="selectedBatchIds[b.id]"
+            class="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-bold">
+            {{ b.batchName }}
+          </button>
+        </div>
+
+        <!-- Student Marks Entry Cards -->
+        <div *ngIf="availableStudents.length" class="space-y-2 max-h-60 overflow-y-auto">
+          <div *ngFor="let s of availableStudents"
+            class="p-2.5 bg-white dark:bg-slate-800 rounded-xl border space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="font-bold">{{ s.name }} ({{ s.regNumber }})</span>
+              <span class="font-black text-primary-600">Total: {{ studentScores[s.id]?.totalScore || 0 }}</span>
+            </div>
+            <div class="flex gap-1 overflow-x-auto pb-1">
+              <div *ngFor="let qm of questionMaxMarks; let qi = index" class="shrink-0 text-center">
+                <span class="text-[8px] text-slate-400">Q{{ qi + 1 }}</span>
+                <input type="number" [(ngModel)]="studentScores[s.id].questionScores[qi]"
+                  (ngModelChange)="calculateStudentTotal(s.id)"
+                  class="w-10 px-1 py-1 bg-slate-50 dark:bg-slate-900 border rounded text-center text-xs font-bold">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </app-modal>
+
+  <!-- MODAL 2: View Entry Details Modal -->
+  <app-modal [isOpen]="isViewModalOpen" (onClose)="isViewModalOpen = false" [showFooter]="false"
+    title="Entry Details & Scorecard">
+    <div class="space-y-3 p-1 text-xs" *ngIf="selectedEntry">
+      <div class="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl">
+        <h3 class="font-black text-sm">{{ selectedEntry.title }}</h3>
+        <p class="text-[11px] text-slate-400">Course: {{ selectedEntry.course_name }} • Date: {{ selectedEntry.exam_date
+          | date:'dd-MM-yyyy' }}</p>
+      </div>
+
+      <!-- Export Actions in Mobile Modal -->
+      <div class="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-800 rounded-xl">
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Export Scores</span>
+        <div class="flex items-center gap-2">
+          <!-- Excel Dropdown -->
+          <div class="relative export-menu-container">
+            <button (click)="toggleExportDropdown('excel', $event)"
+              class="px-2.5 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 active:scale-95">
+              <span>📊 Excel</span>
+              <span class="text-[8px]">▼</span>
+            </button>
+            <div *ngIf="openExportDropdown === 'excel'"
+              class="absolute right-0 mt-1 w-64 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 p-1.5 z-50">
+              <button (click)="exportToExcel('student')"
+                class="w-full text-left p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-white">
+                1. Per Student ScoreSheet
+                <p class="text-[9px] text-slate-400 font-normal">Reg # • Name • Total • Remarks</p>
+              </button>
+              <button (click)="exportToExcel('questions')"
+                class="w-full text-left p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-white">
+                2. Per Student & Questions
+                <p class="text-[9px] text-slate-400 font-normal">Reg # • Name • Q1..Qn • Total • Remarks</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- PDF Dropdown -->
+          <div class="relative export-menu-container">
+            <button (click)="toggleExportDropdown('pdf', $event)"
+              class="px-2.5 py-1.5 bg-rose-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 active:scale-95">
+              <span>📄 PDF</span>
+              <span class="text-[8px]">▼</span>
+            </button>
+            <div *ngIf="openExportDropdown === 'pdf'"
+              class="absolute right-0 mt-1 w-64 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 p-1.5 z-50">
+              <button (click)="exportToPDF('student')"
+                class="w-full text-left p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-white">
+                1. Per Student ScoreSheet
+                <p class="text-[9px] text-slate-400 font-normal">Reg # • Name • Total • Remarks</p>
+              </button>
+              <button (click)="exportToPDF('questions')"
+                class="w-full text-left p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-white">
+                2. Per Student & Questions
+                <p class="text-[9px] text-slate-400 font-normal">Reg # • Name • Q1..Qn • Total • Remarks</p>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="max-h-60 overflow-y-auto space-y-1.5">
+        <div *ngFor="let row of selectedEntry.results"
+          class="p-2 bg-white dark:bg-slate-800 border rounded-xl flex justify-between items-center">
+          <div>
+            <p class="font-bold">{{ row.student_name }}</p>
+            <p class="text-[10px] text-slate-400">Reg: {{ row.reg_number }}</p>
+          </div>
+          <span class="font-black text-primary-600">{{ row.total_score }} / {{ selectedEntry.total_marks }}</span>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2 border-t">
+        <button (click)="isViewModalOpen = false"
+          class="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold">Close</button>
+      </div>
+    </div>
+  </app-modal>
 </div>

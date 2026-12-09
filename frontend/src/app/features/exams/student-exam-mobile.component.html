@@ -1,28 +1,168 @@
 <!-- Mobile Student Exam Portal Template -->
-<div class="m-student-exam p-3 pb-24 space-y-4">
+<div class="m-student-exam p-3.5 pb-24 space-y-4">
+  <!-- Header -->
   <div>
-    <h2 class="text-xl font-bold text-slate-800 dark:text-white">My Exams</h2>
-    <p class="text-xs text-slate-500">Online tests & assessments</p>
+    <span class="px-2 py-0.5 bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 rounded-md text-[9px] font-black uppercase tracking-wider">
+      Academic Evaluation
+    </span>
+    <h2 class="text-xl font-black text-slate-800 dark:text-white mt-1">My Assessments</h2>
+    <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Track test progress and performance</p>
   </div>
 
-  <div class="space-y-3">
-    <div *ngFor="let ex of assignedExams" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-3">
-      <div class="flex justify-between items-start">
-        <div>
-          <h3 class="font-bold text-slate-800 dark:text-white text-base">{{ ex.title }}</h3>
-          <p class="text-xs text-slate-500">{{ ex.duration_minutes }} mins</p>
+  <!-- Segmented Tab Bar -->
+  <div class="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-black">
+    <button (click)="activeTab = 'assigned'" 
+      [class.bg-white]="activeTab === 'assigned'"
+      [class.dark:bg-slate-900]="activeTab === 'assigned'"
+      [class.text-primary-600]="activeTab === 'assigned'"
+      [class.shadow-sm]="activeTab === 'assigned'"
+      class="flex-1 py-2 rounded-lg transition-all text-center">
+      Active ({{ assignedExams.length }})
+    </button>
+    <button (click)="activeTab = 'results'" 
+      [class.bg-white]="activeTab === 'results'"
+      [class.dark:bg-slate-900]="activeTab === 'results'"
+      [class.text-primary-600]="activeTab === 'results'"
+      [class.shadow-sm]="activeTab === 'results'"
+      class="flex-1 py-2 rounded-lg transition-all text-center">
+      Results ({{ examResults.length }})
+    </button>
+  </div>
+
+  <!-- TAB 1: Assigned Exams -->
+  <div *ngIf="activeTab === 'assigned'" class="space-y-3">
+    <div *ngFor="let ex of assignedExams" 
+      class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
+      
+      <div class="flex justify-between items-start gap-2">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 flex items-center justify-center text-xl shrink-0">
+            🎯
+          </div>
+          <div>
+            <h3 class="text-sm font-black text-slate-800 dark:text-white">{{ ex.title }}</h3>
+            <p class="text-[10px] text-slate-400 mt-0.5">
+              ⏱️ {{ ex.exam_type !== 'performance' ? ex.duration_minutes + ' Mins' : 'In-Person' }}
+            </p>
+          </div>
         </div>
-        <span class="px-2.5 py-1 bg-indigo-100 text-indigo-700 rounded-full text-xs font-bold">
-          {{ ex.total_marks }} Marks
+        <span class="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded text-xs font-bold shrink-0">
+          {{ ex.total_marks }}M
         </span>
       </div>
 
-      <button (click)="takeExam(ex)" [disabled]="!ex.can_take" class="w-full py-2.5 bg-indigo-600 text-white font-bold text-xs rounded-xl shadow-md disabled:opacity-50">
-        Start Test 🚀
+      <button (click)="takeExam(ex)" [disabled]="!ex.can_take || ex.exam_type === 'performance'"
+        class="w-full py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-30 disabled:grayscale text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm transition-all">
+        <ng-container *ngIf="ex.exam_type !== 'performance'">
+          {{ ex.has_attempted && !ex.can_take ? 'Attempted' : 'Start Assessment →' }}
+        </ng-container>
+        <ng-container *ngIf="ex.exam_type === 'performance'">
+          {{ ex.has_attempted ? 'Completed' : 'In-Person Evaluation Only' }}
+        </ng-container>
       </button>
     </div>
-    <div *ngIf="assignedExams.length === 0" class="text-center py-6 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl">
-      No active tests assigned.
+
+    <!-- Empty State -->
+    <div *ngIf="assignedExams.length === 0" class="py-12 text-center bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-4">
+      <div class="text-3xl mb-2">🏝️</div>
+      <h3 class="text-sm font-black text-slate-800 dark:text-white">All Clear!</h3>
+      <p class="text-xs text-slate-400 mt-1">No pending assessments scheduled for you right now.</p>
     </div>
   </div>
+
+  <!-- TAB 2: Results History -->
+  <div *ngIf="activeTab === 'results'" class="space-y-3">
+    <div *ngFor="let res of examResults" 
+      class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
+      
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <h3 class="text-sm font-black text-slate-800 dark:text-white">{{ res.exam_title }}</h3>
+          <p class="text-[10px] text-slate-400">Attempt #{{ res.attempt_number }} • {{ res.end_time | date:'mediumDate' }}</p>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider text-white"
+          [class.bg-emerald-600]="(res.total_score / res.exam_total_marks) * 100 >= res.pass_percentage"
+          [class.bg-rose-600]="(res.total_score / res.exam_total_marks) * 100 < res.pass_percentage">
+          {{ (res.total_score / res.exam_total_marks) * 100 >= res.pass_percentage ? 'Cleared' : 'Deficient' }}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 p-2 bg-slate-50 dark:bg-slate-900 rounded-xl text-center text-xs">
+        <div>
+          <span class="text-[9px] font-black text-slate-400 uppercase">Score</span>
+          <p class="font-black text-slate-800 dark:text-white">{{ res.total_score }} / {{ res.exam_total_marks }}</p>
+        </div>
+        <div>
+          <span class="text-[9px] font-black text-slate-400 uppercase">Percentage</span>
+          <p class="font-black" [class.text-emerald-600]="(res.total_score / res.exam_total_marks) * 100 >= res.pass_percentage" [class.text-rose-600]="(res.total_score / res.exam_total_marks) * 100 < res.pass_percentage">
+            {{ ((res.total_score / res.exam_total_marks) * 100).toFixed(1) }}%
+          </p>
+        </div>
+      </div>
+
+      <button (click)="review(res)" class="w-full py-2 bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-white rounded-xl text-xs font-black uppercase">
+        Audit & Answers →
+      </button>
+    </div>
+
+    <div *ngIf="examResults.length === 0" class="py-12 text-center bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400">
+      No completed exam results found yet.
+    </div>
+  </div>
+
+  <!-- Detailed Review Modal -->
+  <app-modal [isOpen]="isReviewModalOpen" [title]="'Review - ' + (activeSubmission?.exam_title || 'Assessment')"
+    (onClose)="isReviewModalOpen = false" [showFooter]="false" size="full">
+    <div class="space-y-3.5 p-1 text-xs">
+      <!-- Summary metrics -->
+      <div class="grid grid-cols-3 gap-2 p-3 bg-slate-50 dark:bg-slate-800 rounded-2xl text-center">
+        <div>
+          <span class="text-[9px] font-black text-slate-400 uppercase">Score</span>
+          <p class="font-black text-slate-800 dark:text-white text-sm">{{ activeSubmission?.total_score }} / {{ activeSubmission?.exam_total_marks }}</p>
+        </div>
+        <div>
+          <span class="text-[9px] font-black text-slate-400 uppercase">Percent</span>
+          <p class="font-black text-sm text-primary-600">{{ ((activeSubmission?.total_score / activeSubmission?.exam_total_marks) * 100).toFixed(1) }}%</p>
+        </div>
+        <div>
+          <span class="text-[9px] font-black text-slate-400 uppercase">Attempt</span>
+          <p class="font-black text-slate-800 dark:text-white text-sm">#{{ activeSubmission?.attempt_number }}</p>
+        </div>
+      </div>
+
+      <!-- Question by question review -->
+      <div class="space-y-2.5 max-h-[60vh] overflow-y-auto">
+        <div *ngFor="let q of activeSubmission?.answers; let i = index" class="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 space-y-2">
+          <div class="flex justify-between items-start gap-2">
+            <p class="font-bold text-slate-800 dark:text-white">Q{{ i + 1 }}. {{ q.question_text }}</p>
+            <span class="text-[10px] font-black px-1.5 py-0.5 rounded shrink-0" 
+              [class.bg-emerald-100]="q.is_correct == 1"
+              [class.text-emerald-700]="q.is_correct == 1"
+              [class.bg-rose-100]="q.is_correct == 0"
+              [class.text-rose-700]="q.is_correct == 0">
+              {{ q.marks_obtained }} / {{ q.question_marks }}M
+            </span>
+          </div>
+
+          <!-- MCQ Choices -->
+          <div *ngIf="q.question_type === 'mcq'" class="space-y-1">
+            <div *ngFor="let opt of q.options" class="p-2 rounded-lg text-[11px] border flex justify-between"
+              [class.border-emerald-500]="opt.is_correct == 1"
+              [class.bg-emerald-50]="opt.is_correct == 1"
+              [class.dark:bg-emerald-950/20]="opt.is_correct == 1"
+              [class.border-rose-500]="q.selected_option_id == opt.id && opt.is_correct == 0"
+              [class.bg-rose-50]="q.selected_option_id == opt.id && opt.is_correct == 0">
+              <span>{{ opt.option_text }}</span>
+              <span *ngIf="opt.is_correct == 1" class="text-emerald-600 font-bold">✓ Correct</span>
+              <span *ngIf="q.selected_option_id == opt.id && opt.is_correct == 0" class="text-rose-600 font-bold">✗ Chosen</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+        <button (click)="isReviewModalOpen = false" class="px-5 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold">Close Review</button>
+      </div>
+    </div>
+  </app-modal>
 </div>

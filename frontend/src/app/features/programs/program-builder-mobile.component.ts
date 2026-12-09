@@ -1,43 +1,26 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { DataService } from '../../services/data.service';
 import { ToastService } from '../../services/toast.service';
+import { ModalComponent } from '../../shared/ui/modal.component';
+import { SearchableSelectComponent } from '../../shared/ui/searchable-select.component';
+import { ProgramBuilderComponent } from './program-builder.component';
 
 @Component({
   selector: 'app-program-builder-mobile',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, ModalComponent, SearchableSelectComponent],
   templateUrl: './program-builder-mobile.component.html'
 })
-export class ProgramBuilderMobileComponent implements OnInit {
-  programId: string = '';
-  program: any = null;
-  courses: any[] = [];
-  modules: any[] = [];
-
+export class ProgramBuilderMobileComponent extends ProgramBuilderComponent {
   constructor(
-    private route: ActivatedRoute,
-    private dataService: DataService,
-    private toastService: ToastService
-  ) { }
-
-  ngOnInit() {
-    this.programId = this.route.snapshot.paramMap.get('id') || '';
-    if (this.programId) {
-      this.loadProgram();
-      this.dataService.getCourses().subscribe(c => this.courses = c);
-    }
-  }
-
-  loadProgram() {
-    this.dataService.getProgram(this.programId).subscribe({
-      next: (data) => {
-        this.program = data;
-        this.modules = data.modules || [];
-      },
-      error: () => this.toastService.error('Failed to load program')
-    });
+    route: ActivatedRoute,
+    router: Router,
+    dataService: DataService,
+    toastService: ToastService
+  ) {
+    super(route, router, dataService, toastService);
   }
 }

@@ -1,28 +1,254 @@
-<!-- Mobile Staff Schedule -->
-<div class="m-page p-3 pb-24 space-y-4">
-  <div class="m-header-section">
-    <h2 class="text-xl font-bold text-slate-800 dark:text-white">Teaching Schedule</h2>
-    <p class="text-xs text-slate-500">View & plan daily topics</p>
-  </div>
+<!-- Mobile Staff Schedule Template -->
+<div class="m-staff-schedule p-4 pb-28 space-y-4 bg-slate-950 min-h-screen text-slate-100">
 
-  <div class="flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
-    <button (click)="changeDate(-1)" class="p-2 bg-slate-100 dark:bg-slate-700 rounded-lg text-xs font-bold">◀</button>
-    <input type="date" [(ngModel)]="selectedDate" (change)="loadSchedule()" class="bg-transparent text-xs font-bold text-slate-800 dark:text-white border-none text-center">
-    <button (click)="changeDate(1)" class="p-2 bg-slate-100 dark:bg-slate-700 rounded-lg text-xs font-bold">▶</button>
-  </div>
-
+  <!-- Header Section -->
   <div class="space-y-3">
-    <div *ngFor="let s of schedule" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-2">
-      <div class="flex justify-between items-start">
-        <h3 class="font-bold text-slate-800 dark:text-white text-base">{{ s.batch_name || s.student_name }}</h3>
-        <span class="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full text-xs font-bold">
-          {{ s.start_time }} - {{ s.end_time }}
+    <div class="flex items-center justify-between pb-1">
+      <div>
+        <h1 class="text-xl font-black text-white tracking-tight">Teaching Schedule</h1>
+        <p class="text-[11px] text-slate-400">Plan and manage daily classes</p>
+      </div>
+
+      <!-- Action Button (Schedule Class Dropdown) -->
+      <div class="relative" *ngIf="canScheduleForSelectedDate() && (!isAdmin || adminAsStaffEnabled)">
+        <button (click)="showDropdown = !showDropdown"
+          class="px-3.5 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg active:scale-95 transition-all flex items-center gap-1.5">
+          <span>📅</span> Schedule <span>▼</span>
+        </button>
+
+        <div *ngIf="showDropdown"
+          class="absolute right-0 mt-2 w-56 bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl z-50 py-1.5 overflow-hidden">
+          <button (click)="prepareSchedule('normal'); showDropdown = false"
+            class="w-full px-3.5 py-2.5 text-left hover:bg-slate-800 flex items-center gap-2.5 text-xs text-white">
+            <span class="text-base">✍️</span>
+            <div>
+              <p class="font-bold">Regular Session</p>
+              <p class="text-[10px] text-slate-400">Normal class</p>
+            </div>
+          </button>
+          <button (click)="prepareSchedule('substitute'); showDropdown = false"
+            class="w-full px-3.5 py-2.5 text-left hover:bg-slate-800 flex items-center gap-2.5 text-xs text-white border-t border-slate-800">
+            <span class="text-base">🔄</span>
+            <div>
+              <p class="font-bold">Substitute Class</p>
+              <p class="text-[10px] text-slate-400">Cover for colleague</p>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Date Navigator & Clone Group -->
+    <div class="flex items-center justify-between gap-2 bg-slate-900 p-2.5 rounded-2xl border border-slate-800">
+      <button (click)="changeDate(-1)" class="w-8 h-8 rounded-xl bg-slate-800 text-xs font-bold flex items-center justify-center">◀</button>
+      <input type="date" [(ngModel)]="selectedDate" (change)="onDateChange()"
+        class="bg-transparent text-xs font-bold text-white border-none text-center outline-none">
+      <button (click)="changeDate(1)" class="w-8 h-8 rounded-xl bg-slate-800 text-xs font-bold flex items-center justify-center">▶</button>
+      
+      <button *ngIf="canScheduleForSelectedDate() && (!isAdmin || adminAsStaffEnabled)"
+        (click)="clonePreviousDay()" [disabled]="loading"
+        class="px-2.5 py-1.5 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 rounded-xl text-xs font-bold flex items-center gap-1 active:scale-95"
+        title="Clone Previous Day">
+        <span>📋</span> Clone
+      </button>
+    </div>
+
+    <!-- Staff Filter (Admin Only) -->
+    <div *ngIf="isAdmin" class="bg-slate-900 p-3 rounded-2xl border border-slate-800 space-y-1.5">
+      <label class="block text-[10px] font-black uppercase tracking-wider text-slate-400">Instructor Filter:</label>
+      <app-searchable-select 
+        [(modelValue)]="selectedStaffId"
+        [options]="[{id: 'all', name: 'Show All Staff Schedules'}, ...allStaff]"
+        placeholder="Filter by staff..."
+        labelKey="name"
+        (onChange)="loadSchedule()">
+      </app-searchable-select>
+    </div>
+  </div>
+
+  <!-- Schedule List Cards -->
+  <div class="space-y-3">
+    <div *ngFor="let item of schedule"
+      class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 shadow-md">
+      
+      <!-- Card Header -->
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-lg shrink-0">
+            {{ item.batch_id ? '⏱️' : '👤' }}
+          </div>
+          <div>
+            <h3 class="text-sm font-black text-white">{{ item.batch_name || item.student_name }}</h3>
+            <p *ngIf="item.course_name" class="text-[10px] font-black text-primary-400 uppercase tracking-wider">{{ item.course_name }}</p>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-end gap-1">
+          <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400">
+            {{ item.status }}
+          </span>
+          <span *ngIf="item.staff_on_leave_id" class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase bg-rose-500/20 text-rose-400">
+            Substitute
+          </span>
+        </div>
+      </div>
+
+      <!-- Topic -->
+      <p class="text-xs text-slate-300">{{ item.topic || 'No topic specified' }}</p>
+
+      <!-- Timing & Instructor -->
+      <div class="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
+        <div>
+          <p class="font-bold text-white">🕒 {{ formatTime(item.start_time) }} - {{ formatTime(item.end_time) }}</p>
+          <p class="text-[10px] text-slate-400">👤 {{ item.instructor_name }}</p>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2">
+          <a [routerLink]="['/staff/attendance']" [queryParams]="{ classId: item.id }"
+            class="px-2.5 py-1.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all">
+            Attendance
+          </a>
+          <button *ngIf="canManage(item)" (click)="editSchedule(item)"
+            class="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold" title="Edit">
+            ✏️
+          </button>
+          <button *ngIf="canManage(item)" (click)="deleteSchedule(item.id)"
+            class="p-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 rounded-lg text-xs font-bold" title="Delete">
+            🗑️
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="schedule.length === 0 && !loading" class="text-center py-12 bg-slate-900 rounded-3xl border border-slate-800 space-y-2">
+      <span class="text-4xl block">🏜️</span>
+      <h3 class="text-sm font-bold text-white">No classes scheduled</h3>
+      <p class="text-xs text-slate-400 max-w-xs mx-auto">No classes captured for this date. Tap "Schedule" to create one.</p>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODAL: SCHEDULE / EDIT CLASS -->
+  <!-- ═══════════════════════════════════════════ -->
+  <app-modal [isOpen]="isModalOpen" [title]="getModalTitle()" (closeModal)="isModalOpen = false">
+    <div class="space-y-4 p-2 text-slate-200">
+      
+      <!-- Date Context Banner -->
+      <div class="p-3 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-between">
+        <div>
+          <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 block">Date</span>
+          <span class="text-xs font-bold text-white">{{ formatSelectedDate() }}</span>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase"
+          [class.bg-amber-500/20]="isWeekendDay()"
+          [class.text-amber-400]="isWeekendDay()"
+          [class.bg-primary-500/20]="!isWeekendDay()"
+          [class.text-primary-400]="!isWeekendDay()">
+          {{ getSelectedDayName() }} ({{ isWeekendDay() ? 'Weekend' : 'Weekday' }})
         </span>
       </div>
-      <p class="text-xs text-slate-500 line-clamp-2">{{ s.topic || 'No topic set' }}</p>
+
+      <!-- Substitute Banner -->
+      <div *ngIf="isSubstituteMode" class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl space-y-2">
+        <span class="text-[10px] font-black uppercase tracking-wider text-rose-400 block">🔄 Substitute Protocol</span>
+        <label class="block text-[10px] font-bold text-slate-300">Staff on Leave *</label>
+        <app-searchable-select 
+          [(modelValue)]="newSchedule.staff_on_leave_id"
+          [options]="allStaff"
+          placeholder="Select Staff..."
+          labelKey="name"
+          (onChange)="onStaffOnLeaveChange()">
+        </app-searchable-select>
+      </div>
+
+      <!-- Target Type Toggle -->
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Target Audience</label>
+        <div class="flex gap-2">
+          <button type="button" (click)="newSchedule.targetType = 'batch'; onTargetTypeChange()"
+            [class.bg-primary-600]="newSchedule.targetType === 'batch'"
+            [class.text-white]="newSchedule.targetType === 'batch'"
+            [class.bg-slate-900]="newSchedule.targetType !== 'batch'"
+            [class.text-slate-400]="newSchedule.targetType !== 'batch'"
+            class="flex-1 py-2 rounded-xl text-xs font-bold border border-slate-800">
+            Group Batch
+          </button>
+          <button type="button" (click)="newSchedule.targetType = 'student'; onTargetTypeChange()"
+            [class.bg-primary-600]="newSchedule.targetType === 'student'"
+            [class.text-white]="newSchedule.targetType === 'student'"
+            [class.bg-slate-900]="newSchedule.targetType !== 'student'"
+            [class.text-slate-400]="newSchedule.targetType !== 'student'"
+            class="flex-1 py-2 rounded-xl text-xs font-bold border border-slate-800">
+            1-to-1 Student
+          </button>
+        </div>
+      </div>
+
+      <!-- Batch Selection (When Target is Batch) -->
+      <div *ngIf="newSchedule.targetType === 'batch'">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Select Batch *</label>
+        <app-searchable-select
+          [(modelValue)]="newSchedule.batch_id"
+          [options]="filteredBatches"
+          placeholder="Select Batch..."
+          searchPlaceholder="Search batch name..."
+          labelKey="batch_name"
+          subLabelKey="subInfo"
+          (onChange)="onBatchChange($event)">
+        </app-searchable-select>
+      </div>
+
+      <!-- Student Selection (When Target is Student) -->
+      <div *ngIf="newSchedule.targetType === 'student'">
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Select Student *</label>
+        <app-searchable-select
+          [(modelValue)]="newSchedule.student_id"
+          [options]="filteredStudents"
+          placeholder="Select Student..."
+          searchPlaceholder="Search student name..."
+          labelKey="name"
+          subLabelKey="subInfo"
+          (onChange)="onStudentChange($event)">
+        </app-searchable-select>
+      </div>
+
+      <!-- Topic Input -->
+      <div>
+        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Session Topic *</label>
+        <input type="text" [(ngModel)]="newSchedule.topic" placeholder="What will you teach today?"
+          class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-primary-500 font-bold">
+      </div>
+
+      <!-- Start & End Time -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Starts At</label>
+          <input type="time" [(ngModel)]="newSchedule.start_time"
+            class="w-full p-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Ends At</label>
+          <input type="time" [(ngModel)]="newSchedule.end_time"
+            class="w-full p-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+        </div>
+      </div>
+
+      <!-- Custom Fields Renderer -->
+      <div class="pt-2 border-t border-slate-800">
+        <app-custom-fields-renderer [location]="isSubstituteMode ? 'substitute_schedule' : 'schedule_class'" [entityId]="newSchedule.id"></app-custom-fields-renderer>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button type="button" (click)="isModalOpen = false" class="flex-1 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">
+          Cancel
+        </button>
+        <button type="button" (click)="saveSchedule()" class="flex-1 py-2.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all">
+          Commit Schedule
+        </button>
+      </div>
     </div>
-    <div *ngIf="schedule.length === 0" class="text-center py-6 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl">
-      No classes scheduled for this date.
-    </div>
-  </div>
+  </app-modal>
+
 </div>

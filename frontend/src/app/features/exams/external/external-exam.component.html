@@ -825,6 +825,10 @@
                 </div>
 
                 <div class="flex items-center gap-4">
+                    <button (click)="convertToExamEntry()" [disabled]="isConverting"
+                        class="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all shadow-md shadow-primary-500/20 flex items-center gap-2 disabled:opacity-50">
+                        <span>📑</span> {{ isConverting ? 'Converting...' : 'Convert to Exam Entries' }}
+                    </button>
                     <span class="text-[10px] font-black uppercase tracking-widest"
                         [class.text-emerald-500]="selectedExam?.results_published"
                         [class.text-slate-400]="!selectedExam?.results_published">

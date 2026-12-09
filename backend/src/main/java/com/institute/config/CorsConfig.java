@@ -57,7 +57,17 @@ public class CorsConfig {
         origins.add("http://127.0.0.1:4200");
         origins.add("http://127.0.0.1:4300");
 
-        // 3. Add custom domain wildcard subdomains if configured (e.g. *.classivo.app)
+        // Allow nip.io local network domains (e.g. *.nip.io:4200)
+        origins.add("http://*.nip.io:4200");
+        origins.add("http://*.nip.io:4300");
+        origins.add("http://*.nip.io:8081");
+        origins.add("http://*.nip.io");
+        origins.add("https://*.nip.io:4200");
+        origins.add("https://*.nip.io");
+        origins.add("http://*");
+        origins.add("https://*");
+
+        // 3. Add custom domain wildcard subdomains if configured (e.g. *.learnnexa.app)
         if (appDomain != null && !appDomain.trim().isEmpty()
                 && !"localhost".equalsIgnoreCase(appDomain)
                 && !"127.0.0.1".equals(appDomain)) {

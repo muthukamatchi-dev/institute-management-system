@@ -81,11 +81,18 @@ export class QuestionBankComponent implements OnInit {
         };
     }
 
+    currentCourseSubjects: any[] = [];
+
     loadCourses() {
-        this.dataService.getCourses().subscribe(res => {
-            this.courses = res;
-            if (this.courses.length > 0) {
-                this.selectCourse(this.courses[0]);
+        this.dataService.getCourses().subscribe({
+            next: res => {
+                this.courses = res || [];
+                if (this.courses.length > 0 && !this.selectedCourse) {
+                    this.selectCourse(this.courses[0]);
+                }
+            },
+            error: () => {
+                this.courses = [];
             }
         });
     }
@@ -93,6 +100,7 @@ export class QuestionBankComponent implements OnInit {
     selectCourse(course: Course) {
         this.selectedCourse = course;
         this.selectedSubject = '';
+        this.currentCourseSubjects = this.parseCourseSubjects(course.subjects);
         this.loadTemplates(course.id);
     }
 
@@ -137,35 +145,45 @@ export class QuestionBankComponent implements OnInit {
     }
 
     loadTemplates(courseId: string) {
-        this.dataService.getQuestionBank(courseId).subscribe(res => {
-            if (res.length > 0) {
-                this.questionTemplates = res;
-                return;
-            }
+        this.dataService.getQuestionBank(courseId).subscribe({
+            next: res => {
+                if (res && res.length > 0) {
+                    this.questionTemplates = res;
+                    return;
+                }
 
-            // Legacy fallback: older templates may exist without course_id mapping.
-            this.dataService.getQuestionBank().subscribe(allTemplates => {
-                this.questionTemplates = allTemplates.filter(template =>
-                    template.courseId === courseId || !template.courseId
-                );
-            });
+                // Legacy fallback: older templates may exist without course_id mapping.
+                this.dataService.getQuestionBank().subscribe({
+                    next: allTemplates => {
+                        this.questionTemplates = (allTemplates || []).filter(template =>
+                            String(template.courseId) === String(courseId) || !template.courseId
+                        );
+                    },
+                    error: () => {
+                        this.questionTemplates = [];
+                    }
+                });
+            },
+            error: () => {
+                this.questionTemplates = [];
+            }
         });
     }
 
     get filteredCourses() {
-        const search = this.courseSearchTerm.toLowerCase().trim();
-        if (!search) return this.courses;
-        return this.courses.filter(c => c.name.toLowerCase().includes(search));
+        const search = (this.courseSearchTerm || '').toLowerCase().trim();
+        if (!search) return this.courses || [];
+        return (this.courses || []).filter(c => c && c.name && c.name.toLowerCase().includes(search));
     }
 
     get filteredTemplates() {
-        const search = this.templateSearchTerm.toLowerCase().trim();
-        let templates = this.questionTemplates;
+        const search = (this.templateSearchTerm || '').toLowerCase().trim();
+        let templates = this.questionTemplates || [];
         if (this.selectedSubject) {
-            templates = templates.filter(t => t.subject === this.selectedSubject);
+            templates = templates.filter(t => t && t.subject === this.selectedSubject);
         }
         if (!search) return templates;
-        return templates.filter(t => t.title.toLowerCase().includes(search));
+        return templates.filter(t => t && t.title && t.title.toLowerCase().includes(search));
     }
 
     openCreateModal() {
@@ -676,7 +694,12 @@ export class QuestionBankComponent implements OnInit {
         };
 
         const isSectionStart = (line: string): boolean => {
-            return /^(?:SECTION|PART|HEADER)[\s\:\-]/i.test(line) || /^[\-\=]{3,}\s*(?:SECTION|PART)/i.test(line);
+            return /^(?:SECTION|PART)[\s\:\-]/i.test(line) || /^[\-\=]{3,}\s*(?:SECTION|PART)/i.test(line);
+        };
+
+        const isTitleStart = (line: string): boolean => {
+            return /^(?:TITLE|HEADER|HEADING)[\s\:\-]/i.test(line) ||
+                /^(?:[IVXLCDM]+)[\.\)\:\-]\s+[A-Za-z]/i.test(line);
         };
 
         const isOptionStart = (line: string): boolean => {
@@ -722,6 +745,19 @@ export class QuestionBankComponent implements OnInit {
                     is_section_break: true,
                     is_section_title: true,
                     question_type: 'section_break',
+                    question_text: title,
+                    marks: 0
+                });
+                continue;
+            }
+
+            if (isTitleStart(line)) {
+                finalizeCurrentQ();
+                let title = line.replace(/^(?:TITLE|HEADER|HEADING)[\s\:\-]\s*/i, '').trim();
+                questions.push({
+                    is_section_title: true,
+                    is_section_break: false,
+                    question_type: 'section_header',
                     question_text: title,
                     marks: 0
                 });
@@ -798,6 +834,8 @@ export class QuestionBankComponent implements OnInit {
     insertSampleDocText() {
         this.importDocText = `SECTION A: MULTIPLE CHOICE QUESTIONS
 
+TITLE: I. CHOOSE THE BEST ANSWER
+
 1. What is the main purpose of an Operating System? [1 Mark]
 A) Manage system resources
 *B) Execute user applications and manage hardware
@@ -812,7 +850,11 @@ C) Tree
 D) Graph
 Answer: B
 
+TITLE: II. FILL IN THE BLANKS
+
 3. Fill in the blank: HTML stands for _____ Markup Language. [1 Mark]
+
+TITLE: III. TRUE OR FALSE
 
 4. True / False: Python is a statically typed language.
 Answer: False`;

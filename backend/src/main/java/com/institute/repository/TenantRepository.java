@@ -16,6 +16,8 @@ public interface TenantRepository extends JpaRepository<Tenant, Long> {
     Optional<Tenant> findByTenantCodeIgnoreCase(String tenantCode);
 
     Optional<Tenant> findBySubdomainIgnoreCase(String subdomain);
+    Optional<Tenant> findByTenantNameIgnoreCase(String tenantName);
+    Optional<Tenant> findByDatabaseNameIgnoreCase(String databaseName);
 
     Optional<Tenant> findByDomain(String domain);
 

@@ -1,35 +1,337 @@
 <!-- Mobile Attendance Template -->
-<div class="m-attendance p-3 pb-24 space-y-4">
-  <!-- Date Navigation -->
-  <div class="flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
-    <button (click)="changeDate(-1)" class="p-2 bg-slate-100 dark:bg-slate-700 rounded-lg text-xs font-bold">◀</button>
-    <input type="date" [(ngModel)]="selectedDate" (change)="loadSchedule()" class="bg-transparent text-xs font-bold text-slate-800 dark:text-white border-none text-center">
-    <button (click)="changeDate(1)" class="p-2 bg-slate-100 dark:bg-slate-700 rounded-lg text-xs font-bold">▶</button>
+<div class="m-attendance p-4 pb-28 space-y-4 bg-slate-950 min-h-screen text-slate-100">
+
+  <!-- Header & Mode Tabs -->
+  <div class="space-y-3">
+    <div class="flex items-center justify-between pb-1">
+      <div>
+        <h1 class="text-xl font-black text-white tracking-tight">Attendance Hub</h1>
+        <p class="text-[11px] text-slate-400">Class presence & staff punch tracking</p>
+      </div>
+    </div>
+
+    <!-- Mode Selector Pills -->
+    <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-none border-b border-slate-800 text-xs font-bold">
+      <button (click)="activeTab = 'marking'; loadSchedule()"
+        [class.border-b-2]="activeTab === 'marking' || activeTab === 'overview'"
+        [class.border-primary-500]="activeTab === 'marking' || activeTab === 'overview'"
+        [class.text-primary-400]="activeTab === 'marking' || activeTab === 'overview'"
+        [class.text-slate-400]="activeTab !== 'marking' && activeTab !== 'overview'"
+        class="px-3 py-2 whitespace-nowrap transition-colors flex items-center gap-1.5">
+        <span>🧑‍🎓</span> Student Dashboard
+      </button>
+
+      <button (click)="activeTab = 'staff-dashboard'; loadStaffAttendance()"
+        [class.border-b-2]="activeTab === 'staff-dashboard'"
+        [class.border-primary-500]="activeTab === 'staff-dashboard'"
+        [class.text-primary-400]="activeTab === 'staff-dashboard'"
+        [class.text-slate-400]="activeTab !== 'staff-dashboard'"
+        class="px-3 py-2 whitespace-nowrap transition-colors flex items-center gap-1.5">
+        <span>👔</span> Staff Dashboard
+      </button>
+
+      <button *ngIf="!isAdmin || adminAsStaffEnabled" (click)="activeTab = 'staff-attendance'"
+        [class.border-b-2]="activeTab === 'staff-attendance'"
+        [class.border-primary-500]="activeTab === 'staff-attendance'"
+        [class.text-primary-400]="activeTab === 'staff-attendance'"
+        [class.text-slate-400]="activeTab !== 'staff-attendance'"
+        class="px-3 py-2 whitespace-nowrap transition-colors flex items-center gap-1.5">
+        <span>✍️</span> Roll Call Filing
+      </button>
+    </div>
   </div>
 
-  <!-- Schedule List Cards -->
-  <div class="space-y-3">
-    <div *ngFor="let item of schedule" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-2">
-      <div class="flex justify-between items-start">
-        <div>
-          <h3 class="font-bold text-slate-800 dark:text-white text-base">{{ item.batch_name || item.student_name }}</h3>
-          <p class="text-xs text-indigo-600 dark:text-indigo-400 font-semibold">{{ item.course_name }}</p>
-        </div>
-        <span class="px-2.5 py-1 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-full text-xs font-bold">
-          {{ item.status }}
-        </span>
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- TAB 1: FILE ATTENDANCE (ROLL CALL) -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div *ngIf="activeTab === 'staff-attendance'">
+    <app-staff-attendance></app-staff-attendance>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- TAB 2: STAFF ATTENDANCE DASHBOARD -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div *ngIf="activeTab === 'staff-dashboard'" class="space-y-4">
+    <!-- Date Navigator & Refresh -->
+    <div class="flex items-center justify-between gap-2 bg-slate-900 p-2.5 rounded-2xl border border-slate-800">
+      <button (click)="changeDate(-1)"
+        class="w-8 h-8 rounded-xl bg-slate-800 text-xs font-bold flex items-center justify-center">◀</button>
+      <div class="flex-1 max-w-[170px]">
+        <app-date-picker [(ngModel)]="selectedDate" (change)="onDateChange()"></app-date-picker>
       </div>
-      <p class="text-xs text-slate-500 line-clamp-1">{{ item.topic || 'No topic specified' }}</p>
-      <div class="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-700/50 text-xs text-slate-600 dark:text-slate-400">
-        <span>🕒 {{ formatTime(item.start_time) }} - {{ formatTime(item.end_time) }}</span>
-        <button (click)="viewAttendance(item)" class="px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg font-bold">
-          View
+      <button (click)="changeDate(1)"
+        class="w-8 h-8 rounded-xl bg-slate-800 text-xs font-bold flex items-center justify-center">▶</button>
+      <button (click)="loadStaffAttendance()" [disabled]="loadingStaffAttendance"
+        class="p-2 bg-slate-800 text-slate-300 rounded-xl text-xs active:scale-95" title="Refresh">
+        <span [class.animate-spin]="loadingStaffAttendance">🔄</span>
+      </button>
+    </div>
+
+    <!-- Metric KPI Cards -->
+    <div class="grid grid-cols-2 gap-2.5">
+      <div class="bg-slate-900 p-3.5 rounded-2xl border border-slate-800 flex items-center justify-between col-span-2 sm:col-span-1">
+        <div>
+          <p class="text-[9px] font-black uppercase tracking-wider text-slate-400">Total Staff</p>
+          <h3 class="text-xl font-black text-white mt-0.5">{{ staffAttendanceStats.total }}</h3>
+        </div>
+        <div class="text-2xl">👥</div>
+      </div>
+
+      <div
+        class="bg-slate-900 p-3.5 rounded-2xl border border-emerald-500/30 bg-emerald-950/10 flex items-center justify-between">
+        <div>
+          <p class="text-[9px] font-black uppercase tracking-wider text-emerald-400">Present</p>
+          <h3 class="text-xl font-black text-emerald-400 mt-0.5">{{ staffAttendanceStats.present }}</h3>
+        </div>
+        <div class="text-2xl">✅</div>
+      </div>
+
+      <div
+        class="bg-slate-900 p-3.5 rounded-2xl border border-amber-500/30 bg-amber-950/10 flex items-center justify-between">
+        <div>
+          <p class="text-[9px] font-black uppercase tracking-wider text-amber-400">Half Day</p>
+          <h3 class="text-xl font-black text-amber-400 mt-0.5">{{ staffAttendanceStats.halfDay }}</h3>
+        </div>
+        <div class="text-2xl">🌓</div>
+      </div>
+
+      <div
+        class="bg-slate-900 p-3.5 rounded-2xl border border-rose-500/30 bg-rose-950/10 flex items-center justify-between">
+        <div>
+          <p class="text-[9px] font-black uppercase tracking-wider text-rose-400">Absent</p>
+          <h3 class="text-xl font-black text-rose-400 mt-0.5">{{ staffAttendanceStats.absent }}</h3>
+        </div>
+        <div class="text-2xl">❌</div>
+      </div>
+
+      <div
+        class="bg-slate-900 p-3.5 rounded-2xl border border-sky-500/30 bg-sky-950/10 flex items-center justify-between">
+        <div>
+          <p class="text-[9px] font-black uppercase tracking-wider text-sky-400">In Progress</p>
+          <h3 class="text-xl font-black text-sky-400 mt-0.5">{{ staffAttendanceStats.inProgress }}</h3>
+        </div>
+        <div class="text-2xl">⏳</div>
+      </div>
+    </div>
+
+    <!-- Search Input -->
+    <div class="relative">
+      <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+      <input type="text" [(ngModel)]="staffSearchQuery" placeholder="Search staff member..."
+        class="w-full pl-9 pr-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+    </div>
+
+    <!-- Status Filters Horizontal Pills -->
+    <div class="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[10px] font-black uppercase">
+      <button (click)="staffStatusFilter = 'all'" [class.bg-primary-600]="staffStatusFilter === 'all'"
+        [class.text-white]="staffStatusFilter === 'all'" [class.bg-slate-900]="staffStatusFilter !== 'all'"
+        [class.text-slate-400]="staffStatusFilter !== 'all'"
+        class="px-3 py-1.5 rounded-lg border border-slate-800 whitespace-nowrap">
+        All ({{ staffListWithAttendance.length }})
+      </button>
+      <button (click)="staffStatusFilter = 'present'" [class.bg-emerald-600]="staffStatusFilter === 'present'"
+        [class.text-white]="staffStatusFilter === 'present'" [class.bg-slate-900]="staffStatusFilter !== 'present'"
+        [class.text-slate-400]="staffStatusFilter !== 'present'"
+        class="px-3 py-1.5 rounded-lg border border-slate-800 whitespace-nowrap">
+        ✅ Present ({{ staffAttendanceStats.present }})
+      </button>
+      <button (click)="staffStatusFilter = 'half_day'" [class.bg-amber-600]="staffStatusFilter === 'half_day'"
+        [class.text-white]="staffStatusFilter === 'half_day'" [class.bg-slate-900]="staffStatusFilter !== 'half_day'"
+        [class.text-slate-400]="staffStatusFilter !== 'half_day'"
+        class="px-3 py-1.5 rounded-lg border border-slate-800 whitespace-nowrap">
+        🌓 Half Day ({{ staffAttendanceStats.halfDay }})
+      </button>
+      <button (click)="staffStatusFilter = 'absent'" [class.bg-rose-600]="staffStatusFilter === 'absent'"
+        [class.text-white]="staffStatusFilter === 'absent'" [class.bg-slate-900]="staffStatusFilter !== 'absent'"
+        [class.text-slate-400]="staffStatusFilter !== 'absent'"
+        class="px-3 py-1.5 rounded-lg border border-slate-800 whitespace-nowrap">
+        ❌ Absent ({{ staffAttendanceStats.absent }})
+      </button>
+      <button (click)="staffStatusFilter = 'in_progress'" [class.bg-sky-600]="staffStatusFilter === 'in_progress'"
+        [class.text-white]="staffStatusFilter === 'in_progress'"
+        [class.bg-slate-900]="staffStatusFilter !== 'in_progress'"
+        [class.text-slate-400]="staffStatusFilter !== 'in_progress'"
+        class="px-3 py-1.5 rounded-lg border border-slate-800 whitespace-nowrap">
+        ⏳ Punched In ({{ staffAttendanceStats.inProgress }})
+      </button>
+    </div>
+
+    <!-- Staff Cards Feed -->
+    <div class="space-y-3">
+      <div *ngFor="let staff of filteredStaffList"
+        class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 shadow-md">
+
+        <!-- Header -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div
+              class="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-600 to-indigo-600 text-white font-black flex items-center justify-center text-sm shadow-md shrink-0">
+              {{ staff.name ? staff.name.charAt(0).toUpperCase() : 'S' }}
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm font-black text-white truncate">{{ staff.name }}</h3>
+              <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                {{ staff.staff_id || staff.staffId || 'ID' }} • {{ staff.designation || staff.role || 'Staff' }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Status Badge -->
+          <span class="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider"
+            [class.bg-emerald-500/20]="staff.status === 'PRESENT'" [class.text-emerald-400]="staff.status === 'PRESENT'"
+            [class.bg-amber-500/20]="staff.status === 'HALF_DAY'" [class.text-amber-400]="staff.status === 'HALF_DAY'"
+            [class.bg-rose-500/20]="staff.status === 'ABSENT'" [class.text-rose-400]="staff.status === 'ABSENT'"
+            [class.bg-sky-500/20]="staff.status === 'IN_PROGRESS'"
+            [class.text-sky-400]="staff.status === 'IN_PROGRESS'">
+            {{ staff.status === 'PRESENT' ? '✅ Present' : staff.status === 'HALF_DAY' ? '🌓 Half Day' : staff.status === 'ABSENT' ? '❌ Absent' : '⏳ In Progress' }}
+          </span>
+        </div>
+
+        <!-- Punch Times & Working Hours -->
+        <div class="grid grid-cols-3 gap-2 p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-center text-xs">
+          <div>
+            <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">In Punch</span>
+            <span *ngIf="staff.hasIn" class="font-bold text-emerald-400">{{ staff.formattedLoginTime }}</span>
+            <span *ngIf="!staff.hasIn" class="text-slate-400 italic text-[11px]">None</span>
+          </div>
+
+          <div>
+            <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">Out Punch</span>
+            <span *ngIf="staff.hasOut" class="font-bold text-blue-400">{{ staff.formattedLogoutTime }}</span>
+            <span *ngIf="!staff.hasOut" class="text-slate-400 italic text-[11px]">None</span>
+          </div>
+
+          <div>
+            <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">Duration</span>
+            <span class="font-bold text-white">{{ staff.duration !== '—' ? staff.duration : (staff.hasIn ? 'Active' :
+              '—') }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="filteredStaffList.length === 0"
+        class="text-center py-10 text-xs text-slate-400 bg-slate-900 rounded-2xl border border-slate-800">
+        No staff members found matching filter.
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- TAB 3: STUDENT ATTENDANCE DASHBOARD -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div *ngIf="activeTab === 'overview' || activeTab === 'marking'" class="space-y-4">
+    <!-- Date Navigator -->
+    <div class="flex items-center justify-between gap-2 bg-slate-900 p-2.5 rounded-2xl border border-slate-800">
+      <button (click)="changeDate(-1)"
+        class="w-8 h-8 rounded-xl bg-slate-800 text-xs font-bold flex items-center justify-center">◀</button>
+      <div class="flex-1 max-w-[170px]">
+        <app-date-picker [(ngModel)]="selectedDate" (change)="onDateChange()"></app-date-picker>
+      </div>
+      <button (click)="changeDate(1)"
+        class="w-8 h-8 rounded-xl bg-slate-800 text-xs font-bold flex items-center justify-center">▶</button>
+    </div>
+
+    <!-- Instructor Filter Select -->
+    <div class="bg-slate-900 p-3 rounded-2xl border border-slate-800 space-y-1.5">
+      <label class="block text-[10px] font-black uppercase tracking-wider text-slate-400">Filter Instructor:</label>
+      <app-searchable-select [(modelValue)]="selectedStaffId"
+        [options]="[{id: 'all', name: 'Show All Staff Schedules'}, ...allStaff]" placeholder="Filter by staff..."
+        labelKey="name" (onChange)="loadSchedule()">
+      </app-searchable-select>
+    </div>
+
+    <!-- Schedule List Cards -->
+    <div class="space-y-3">
+      <div *ngFor="let item of schedule"
+        class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 shadow-md">
+
+        <div class="flex items-start justify-between">
+          <div>
+            <h3 class="text-base font-black text-white">{{ item.batch_name || item.student_name }}</h3>
+            <p *ngIf="item.course_name" class="text-[10px] font-black text-primary-400 uppercase tracking-wider">{{
+              item.course_name }}</p>
+          </div>
+          <div class="flex flex-col items-end gap-1">
+            <app-badge [label]="item.status" [type]="getStatusType(item.status)"></app-badge>
+            <span *ngIf="item.staff_on_leave_id"
+              class="px-2 py-0.5 rounded text-[8px] font-black uppercase bg-rose-500/20 text-rose-400">Substitute</span>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-400 line-clamp-2">{{ item.topic || 'No topic specified' }}</p>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
+          <div class="space-y-0.5">
+            <p class="text-slate-300 font-bold">🕒 {{ formatTime(item.start_time) }} - {{ formatTime(item.end_time) }}
+            </p>
+            <p class="text-[10px] text-slate-400">👤 {{ item.instructor_name }}</p>
+          </div>
+          <button (click)="viewAttendance(item)"
+            class="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all">
+            👁️ View
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="schedule.length === 0 && !loading"
+        class="text-center py-10 bg-slate-900 rounded-2xl border border-slate-800 space-y-2">
+        <span class="text-4xl block">📅</span>
+        <p class="text-sm font-bold text-white">No classes scheduled</p>
+        <p class="text-xs text-slate-400">No classes found for this date & instructor.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODAL: ATTENDANCE DETAILS -->
+  <!-- ═══════════════════════════════════════════ -->
+  <app-modal [isOpen]="isViewModalOpen" (closeModal)="isViewModalOpen = false" title="Attendance Details">
+    <div *ngIf="selectedClassForView" class="space-y-4 p-2 text-slate-200">
+      <div class="p-3 bg-slate-900 rounded-xl border border-slate-800 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black uppercase text-primary-400">Class Information</span>
+          <span class="text-[10px] font-bold text-slate-400">{{ selectedDate | date:'dd MMM yyyy' }}</span>
+        </div>
+        <p class="text-xs font-bold text-white">Batch/Student: <span class="font-normal">{{
+            selectedClassForView.batch_name || selectedClassForView.student_name }}</span></p>
+        <p class="text-xs font-bold text-white">Topic: <span class="font-normal text-slate-300">{{
+            selectedClassForView.topic }}</span></p>
+        <p class="text-xs font-bold text-white">Teacher Log: <span class="font-normal italic text-slate-400">{{
+            classAttendance[0]?.remarks || 'No teaching description recorded.' }}</span></p>
+      </div>
+
+      <div class="space-y-2">
+        <h4 class="text-[10px] font-black uppercase tracking-wider text-slate-400">Presence List ({{
+          classAttendance.length }} students)</h4>
+
+        <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+          <div *ngFor="let record of classAttendance"
+            class="p-2.5 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-white">{{ record.student_name }}</p>
+              <p class="text-[10px] text-slate-400">Reg: {{ record.reg_number }}</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider"
+              [class.bg-emerald-500/20]="record.status === 'present'"
+              [class.text-emerald-400]="record.status === 'present'"
+              [class.bg-rose-500/20]="record.status !== 'present'" [class.text-rose-400]="record.status !== 'present'">
+              {{ record.status }}
+            </span>
+          </div>
+
+          <div *ngIf="classAttendance.length === 0" class="text-center py-6 text-xs text-slate-400 italic">
+            No attendance records submitted for this class.
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button type="button" (click)="isViewModalOpen = false"
+          class="w-full py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">
+          Close
         </button>
       </div>
     </div>
+  </app-modal>
 
-    <div *ngIf="schedule.length === 0" class="text-center py-10 text-slate-400 text-sm">
-      No classes scheduled for this date.
-    </div>
-  </div>
 </div>

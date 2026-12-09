@@ -1,21 +1,186 @@
 <!-- Mobile My Progress Template -->
-<div class="m-my-progress p-3 pb-24 space-y-4">
-  <div>
-    <h2 class="text-xl font-bold text-slate-800 dark:text-white">My Progress</h2>
-    <p class="text-xs text-slate-500">Course attendance & consistency</p>
-  </div>
+<div class="m-my-progress p-3.5 pb-24 space-y-4">
+  <!-- Header -->
+  <div class="space-y-2">
+    <button *ngIf="selectedCourse" (click)="selectedCourse = null" 
+            class="flex items-center gap-1.5 text-primary-600 dark:text-primary-400 font-black text-xs uppercase tracking-wider active:scale-95 transition-transform py-1">
+      <span>←</span> Back to All Courses
+    </button>
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <h2 class="text-xl font-black text-slate-800 dark:text-white tracking-tight">
+          {{ selectedCourse ? selectedCourse : 'My Knowledge & Pathways' }}
+        </h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+          {{ selectedCourse ? 'Session intensity & attendance audit' : 'Track your course consistency & professional pathways' }}
+        </p>
+      </div>
 
-  <div class="space-y-3">
-    <div *ngFor="let courseName of getCourseKeys()" (click)="selectedCourse = courseName" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-2 active:scale-[0.99] transition-transform">
-      <div class="flex justify-between items-start">
-        <h3 class="font-bold text-slate-800 dark:text-white text-base">{{ courseName }}</h3>
-        <span class="px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold">
-          {{ getAttendanceForCourse(courseName) }}% Presence
-        </span>
+      <!-- Knowledge Index Badge for Selected Course -->
+      <div *ngIf="selectedCourse" class="bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-800/60 px-3 py-2 rounded-2xl text-right flex-shrink-0">
+        <p class="text-[9px] font-black text-primary-500 uppercase tracking-wider">Presence</p>
+        <p class="text-lg font-black text-primary-600 dark:text-primary-400 leading-tight">
+          {{ getAttendanceForCourse(selectedCourse) }}%
+        </p>
       </div>
     </div>
-    <div *ngIf="getCourseKeys().length === 0" class="text-center py-6 text-slate-400 text-xs bg-white dark:bg-slate-800 rounded-xl">
-      No enrolled course records.
+  </div>
+
+  <!-- 1. Professional Learning Pathways (If enrolled) -->
+  <div *ngIf="!selectedCourse && programProgressList.length > 0" class="space-y-3">
+    <div class="flex items-center gap-1.5 px-0.5">
+      <span class="text-base">🎓</span>
+      <h3 class="text-xs font-black text-slate-700 dark:text-slate-200 uppercase tracking-wider">Professional Learning Pathways</h3>
+    </div>
+
+    <div *ngFor="let prog of programProgressList" class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-sm space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="px-2 py-0.5 bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 text-[9px] font-black uppercase rounded-lg">
+            Enrolled Program
+          </span>
+          <h4 class="text-base font-black text-slate-800 dark:text-white mt-1">{{ prog.programName }}</h4>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5">{{ prog.programDescription }}</p>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-50 dark:bg-slate-900/60 px-2.5 py-1.5 rounded-xl border border-slate-100 dark:border-slate-700/50 flex-shrink-0">
+          <div class="text-right">
+            <p class="text-[8px] font-black text-slate-400 uppercase">Progress</p>
+            <p class="text-xs font-black text-emerald-600 dark:text-emerald-400">{{ prog.progressPercentage }}%</p>
+          </div>
+          <div class="w-8 h-8 rounded-full border-2 border-emerald-500 flex items-center justify-center font-black text-[10px] text-emerald-600">
+            {{ prog.completedModules }}/{{ prog.totalModules }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Sequential Module Step Map -->
+      <div class="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-700/40">
+        <div *ngFor="let mod of prog.modules; let idx = index"
+             class="p-3 rounded-xl border text-xs transition-all flex items-center justify-between gap-3"
+             [class]="mod.status === 'COMPLETED' ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/40' : (mod.status === 'AVAILABLE' || mod.status === 'IN_PROGRESS' ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/40' : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-800/60 opacity-60')">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-lg font-black text-[10px] flex items-center justify-center flex-shrink-0"
+                  [class]="mod.status === 'COMPLETED' ? 'bg-emerald-600 text-white' : (mod.status === 'AVAILABLE' || mod.status === 'IN_PROGRESS' ? 'bg-amber-500 text-white' : 'bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300')">
+              0{{ idx + 1 }}
+            </span>
+            <div class="min-w-0 truncate">
+              <h5 class="font-bold text-slate-800 dark:text-white text-xs truncate">{{ mod.moduleName || mod.courseName }}</h5>
+              <p class="text-[10px] text-slate-400 truncate">{{ mod.courseName }} • {{ mod.courseDuration || 'Standard' }}</p>
+            </div>
+          </div>
+
+          <span class="px-2 py-0.5 text-[9px] font-black uppercase rounded-md border flex-shrink-0"
+                [class]="mod.status === 'COMPLETED' ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700' : (mod.status === 'AVAILABLE' || mod.status === 'IN_PROGRESS' ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-700' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700')">
+            <span *ngIf="mod.status === 'COMPLETED'">✓ Done</span>
+            <span *ngIf="mod.status === 'AVAILABLE' || mod.status === 'IN_PROGRESS'">➔ Active</span>
+            <span *ngIf="mod.status === 'LOCKED'">🔒 Locked</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Enrolled Courses List View -->
+  <div *ngIf="!selectedCourse" class="space-y-3">
+    <div class="flex items-center gap-1.5 px-0.5">
+      <span class="text-base">📚</span>
+      <h3 class="text-xs font-black text-slate-700 dark:text-slate-200 uppercase tracking-wider">Enrolled Courses & Attendance Audit</h3>
+    </div>
+
+    <div class="space-y-2.5">
+      <div *ngFor="let courseName of getCourseKeys()" 
+           (click)="selectedCourse = courseName"
+           class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-sm active:scale-[0.99] transition-all cursor-pointer space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/50 text-primary-600 flex items-center justify-center text-lg">
+              📚
+            </div>
+            <div>
+              <h4 class="font-black text-slate-800 dark:text-white text-sm">{{ courseName }}</h4>
+              <p class="text-[10px] text-slate-400 uppercase font-bold">{{ groupedProgress[courseName]?.length || 0 }} Sessions Recorded</p>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold rounded-lg border border-emerald-200 dark:border-emerald-800/40">
+            Active
+          </span>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/40 text-xs">
+          <div class="flex items-center gap-4">
+            <div>
+              <span class="text-[9px] font-black text-slate-400 uppercase">Sessions</span>
+              <p class="font-black text-slate-800 dark:text-white">{{ groupedProgress[courseName]?.length || 0 }}</p>
+            </div>
+            <div>
+              <span class="text-[9px] font-black text-slate-400 uppercase">Presence Rate</span>
+              <p class="font-black text-emerald-600 dark:text-emerald-400">{{ getAttendanceForCourse(courseName) }}%</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 text-primary-600 dark:text-primary-400 font-bold text-xs">
+            <span>View Audit</span>
+            <span>→</span>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="getCourseKeys().length === 0 && programProgressList.length === 0" class="text-center py-10 bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 space-y-2">
+        <div class="text-3xl">🏝️</div>
+        <p class="text-sm font-bold text-slate-700 dark:text-slate-300">No active enrollments detected.</p>
+        <p class="text-xs text-slate-400">Contact administrator for course allocation</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Detailed Attendance Sessions View (When Course Selected) -->
+  <div *ngIf="selectedCourse" class="space-y-3">
+    <div class="flex items-center justify-between px-0.5">
+      <h3 class="text-xs font-black text-slate-700 dark:text-slate-200 uppercase tracking-wider">Session Audit Records</h3>
+      <span class="text-[10px] font-bold text-slate-400">{{ groupedProgress[selectedCourse]?.length || 0 }} Entries</span>
+    </div>
+
+    <div class="space-y-2.5">
+      <div *ngFor="let record of groupedProgress[selectedCourse]" 
+           class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-sm space-y-2.5">
+        <div class="flex items-start gap-3">
+          <!-- Date Badge -->
+          <div class="w-12 h-12 rounded-xl flex flex-col items-center justify-center font-black flex-shrink-0 shadow-sm"
+               [class]="record.status === 'present' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'">
+            <span class="text-base leading-none">{{ record.attendance_date | date:'dd' }}</span>
+            <span class="text-[9px] uppercase tracking-tighter opacity-90">{{ record.attendance_date | date:'MMM' }}</span>
+          </div>
+
+          <div class="flex-1 min-w-0">
+            <div class="flex items-start justify-between gap-1">
+              <h4 class="font-bold text-slate-800 dark:text-white text-xs truncate">
+                {{ record.topic || 'Curriculum Session' }}
+              </h4>
+              <span *ngIf="record.status === 'present'" class="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full text-[9px] font-black uppercase border border-emerald-200 dark:border-emerald-800/40 flex-shrink-0">
+                ● Present
+              </span>
+              <span *ngIf="record.status === 'absent'" class="bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 px-2 py-0.5 rounded-full text-[9px] font-black uppercase border border-rose-200 dark:border-rose-800/40 flex-shrink-0">
+                ● Absent
+              </span>
+            </div>
+            <p class="text-[10px] font-semibold text-slate-400 mt-0.5">{{ record.attendance_date | date:'EEEE, yyyy' }}</p>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 italic">
+          "{{ record.remarks || 'No specific session remarks recorded.' }}"
+        </p>
+
+        <div class="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-700/40 text-[10px]">
+          <span class="text-slate-400 font-bold">
+            Supervised by: <strong class="text-slate-700 dark:text-slate-300 font-bold">{{ record.staff_name || 'Institute System' }}</strong>
+          </span>
+          <span class="text-emerald-600 dark:text-emerald-400 font-bold">Verified ✓</span>
+        </div>
+      </div>
+
+      <div *ngIf="!groupedProgress[selectedCourse]?.length" class="text-center py-8 text-xs text-slate-400 bg-white dark:bg-slate-800 rounded-xl">
+        No attendance sessions logged for this course yet.
+      </div>
     </div>
   </div>
 </div>

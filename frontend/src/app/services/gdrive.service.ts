@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { BACKEND_URL } from '../../environments/environment';
 
 @Injectable({
   providedIn: 'root'
@@ -53,7 +54,7 @@ export class GoogleDriveService {
     // Local file path from backend
     if (clean.startsWith('uploads/') || clean.startsWith('/uploads/')) {
       const normalized = clean.startsWith('/') ? clean.slice(1) : clean;
-      return `http://localhost:8081/${normalized}`;
+      return `${BACKEND_URL}/${normalized}`;
     }
 
     // Normal http(s) URL that is NOT Google Drive

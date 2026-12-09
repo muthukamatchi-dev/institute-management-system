@@ -73,6 +73,13 @@ public class TokenAuthFilter extends OncePerRequestFilter {
 
                 if (isJwt(token) && jwtService.isTokenValid(token)) {
                     Claims claims = jwtService.parseClaims(token);
+                    String tokenTenantId = claims.get("tenant_id") != null ? claims.get("tenant_id").toString() : null;
+                    String roleName = claims.get("role_name") != null ? claims.get("role_name").toString() : "";
+                    if ("SYSTEM".equalsIgnoreCase(tokenTenantId) || "Super Admin".equalsIgnoreCase(roleName) || "ROLE_SUPER_ADMIN".equalsIgnoreCase(roleName)) {
+                        TenantContext.setTenantId("SYSTEM");
+                        TenantContext.setCurrentTenant("superadmin");
+                        TenantContext.setDatabaseMode("system");
+                    }
                     Map<String, Object> details = new HashMap<>();
                     details.put("id", claims.get("id"));
                     details.put("name", claims.get("name"));

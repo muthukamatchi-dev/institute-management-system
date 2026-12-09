@@ -1,22 +1,23 @@
 import { Injectable } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, of, catchError, shareReplay, tap } from 'rxjs';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import {
     Student, Course, Batch, FeeRecord, AttendanceRecord, Staff,
     DashboardStats, RecentActivity, QuestionBankItem, StudyMaterial, Expense, Branch
 } from '../models';
+import { API_URL, BACKEND_URL } from '../../environments/environment';
 
 
 @Injectable({
     providedIn: 'root'
 })
 export class DataService {
-    private apiUrl = 'http://localhost:8081/api';
+    private apiUrl = API_URL;
 
     constructor(private http: HttpClient) { }
 
     getServerUrl(): string {
-        return this.apiUrl.replace('/api', '');
+        return BACKEND_URL;
     }
 
     // Staff
@@ -610,14 +611,46 @@ export class DataService {
     }
 
     // Settings
-    getSettings(): Observable<any> {
-        return this.http.get<any>(`${this.apiUrl}/institute/settings`).pipe(
-            map(res => this.normalizeSettings(res?.data || {}))
+    private settingsRequest$: Observable<any> | null = null;
+
+    getSettings(forceRefresh = false): Observable<any> {
+        if (!forceRefresh && this.cachedSettings) {
+            return of(this.cachedSettings);
+        }
+        if (!forceRefresh && this.settingsRequest$) {
+            return this.settingsRequest$;
+        }
+        this.settingsRequest$ = this.http.get<any>(`${this.apiUrl}/institute/settings`).pipe(
+            map(res => {
+                const norm = this.normalizeSettings(res?.data || {});
+                this.cachedSettings = norm;
+                this.settingsRequest$ = null;
+                return norm;
+            }),
+            catchError(err => {
+                this.settingsRequest$ = null;
+                if (this.cachedSettings) return of(this.cachedSettings);
+                throw err;
+            }),
+            shareReplay(1)
         );
+        return this.settingsRequest$;
     }
 
     saveSettings(settings: any): Observable<any> {
-        return this.http.post(`${this.apiUrl}/institute/save_settings`, settings);
+        this.cachedSettings = null;
+        this.settingsRequest$ = null;
+        return this.http.post(`${this.apiUrl}/institute/save_settings`, settings).pipe(
+            tap(res => {
+                if (res && (res as any).data) {
+                    this.cachedSettings = this.normalizeSettings((res as any).data);
+                }
+            })
+        );
+    }
+
+    testSmtp(payload?: any): Observable<any> {
+        return this.http.post(`${this.apiUrl}/institute/test_smtp`, payload || {});
     }
 
     getAboutInfo(): Observable<any> {
@@ -956,7 +989,7 @@ export class DataService {
             ...item,
             course_id: item.course_id ?? item.courseId,
             subject: item.subject ?? ''
-});
+        });
     }
 
     deleteQuestionBankItem(id: string): Observable<any> {
@@ -983,6 +1016,13 @@ export class DataService {
 
     deleteExamEntry(id: string): Observable<any> {
         return this.http.post(`${this.apiUrl}/exams/delete_entry`, { id });
+    }
+
+    convertExamToEntry(examId: any, examType: 'internal' | 'external' = 'internal'): Observable<any> {
+        return this.http.post<any>(`${this.apiUrl}/exams/convert_to_entry`, {
+            exam_id: examId,
+            exam_type: examType
+        }).pipe(map(res => res?.data ?? res));
     }
 
     // Study Materials
@@ -1146,6 +1186,86 @@ export class DataService {
         return this.http.get<any>(`${this.apiUrl}/reports/staff_worklog${query}`).pipe(map(r => r.data || []));
     }
 
+    // Comprehensive Reports Engine
+    getStudentMasterReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/students/master${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getStudentAdmissionsReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/students/admissions${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getFeeDefaultersReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/students/defaulters${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getFeeCollectionRegister(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/fees/collections${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getCourseRealizationReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/fees/course_realization${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getDailyAttendanceReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/attendance/daily${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getLowAttendanceAlertReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/attendance/low_attendance${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getBatchAttendanceComparison(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/attendance/batches${query}`).pipe(map(r => r.data || { items: [] }));
+    }
+
+    getStaffAttendanceReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/attendance/staff${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getExamResultsMasterReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/exams/results_master${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getStudentRankingsReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/exams/rankings${query}`).pipe(map(r => r.data || { items: [] }));
+    }
+
+    getBatchCapacityRoster(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/batches/roster${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getFacultyWorkloadReport(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/staff/workload${query}`).pipe(map(r => r.data || { items: [] }));
+    }
+
+    getScheduleTimetableLog(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/schedule/timetable_log${query}`).pipe(map(r => r.data || { items: [], summary: {} }));
+    }
+
+    getBranchComparisonReport(): Observable<any> {
+        return this.http.get<any>(`${this.apiUrl}/reports/executive/branch_compare`).pipe(map(r => r.data || { items: [] }));
+    }
+
+    getExecutiveSnapshot(filters: any = {}): Observable<any> {
+        const query = this.buildQuery(filters);
+        return this.http.get<any>(`${this.apiUrl}/reports/executive/kpi_snapshot${query}`).pipe(map(r => r.data || { kpis: {}, insights: [] }));
+    }
+
     // Expenses
     getExpenses(filters: any = {}): Observable<Expense[]> {
         const query = this.buildQuery(filters);
@@ -1271,6 +1391,8 @@ export class DataService {
         let allowFuture = settings?.allow_schedule_future_dates ?? settings?.allowScheduleFutureDates;
         let studentStaffImageStorageType = 'UPLOAD';
         let studentCanDownloadStudyMaterial = true;
+        let allowStudentLogin = false;
+        let allowStaffLogin = true;
 
         const rawBasic = settings?.basic_settings ?? settings?.basicSettings;
         if (rawBasic) {
@@ -1290,13 +1412,23 @@ export class DataService {
                 } else if (parsed.allowStudentDownloadStudyMaterial !== undefined) {
                     studentCanDownloadStudyMaterial = (parsed.allowStudentDownloadStudyMaterial === true || parsed.allowStudentDownloadStudyMaterial === 1 || parsed.allowStudentDownloadStudyMaterial === '1' || parsed.allowStudentDownloadStudyMaterial === 'true');
                 }
-            } catch {}
+                if (parsed.allowStudentLogin !== undefined) {
+                    allowStudentLogin = (parsed.allowStudentLogin === true || parsed.allowStudentLogin === 1 || parsed.allowStudentLogin === '1' || parsed.allowStudentLogin === 'true');
+                }
+                if (parsed.allowStaffLogin !== undefined) {
+                    allowStaffLogin = (parsed.allowStaffLogin === true || parsed.allowStaffLogin === 1 || parsed.allowStaffLogin === '1' || parsed.allowStaffLogin === 'true');
+                }
+            } catch { }
         }
 
         const normalized = {
             ...settings,
             basic_settings: rawBasic,
             basicSettings: rawBasic,
+            allow_student_login: allowStudentLogin,
+            allowStudentLogin: allowStudentLogin,
+            allow_staff_login: allowStaffLogin,
+            allowStaffLogin: allowStaffLogin,
             student_staff_image_storage_type: studentStaffImageStorageType,
             studentStaffImageStorageType: studentStaffImageStorageType,
             student_can_download_study_material: studentCanDownloadStudyMaterial,
@@ -1329,7 +1461,9 @@ export class DataService {
             allow_schedule_past_dates: allowPast ? 1 : 0,
             allowSchedulePastDates: allowPast ? 1 : 0,
             allow_schedule_future_dates: allowFuture ? 1 : 0,
-            allowScheduleFutureDates: allowFuture ? 1 : 0
+            allowScheduleFutureDates: allowFuture ? 1 : 0,
+            branch_settings: settings?.branch_settings ?? settings?.branchSettings,
+            branchSettings: settings?.branch_settings ?? settings?.branchSettings
         };
 
         this.cachedSettings = normalized;

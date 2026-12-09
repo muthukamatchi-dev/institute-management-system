@@ -1,18 +1,87 @@
 <!-- Mobile Staff Courses Template -->
-<div class="m-staff-courses p-3 pb-24 space-y-4">
-  <div>
-    <h2 class="text-xl font-bold text-slate-800 dark:text-white">Assigned Courses</h2>
-    <p class="text-xs text-slate-500">Courses assigned for teaching</p>
-  </div>
+<div class="m-staff-courses p-4 pb-28 space-y-4 bg-slate-950 min-h-screen text-slate-100">
 
-  <div class="space-y-3">
-    <div *ngFor="let course of courses" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700/50 space-y-2">
-      <h3 class="font-bold text-slate-800 dark:text-white text-base">{{ course.name }}</h3>
-      <p class="text-xs text-slate-500 line-clamp-2">{{ course.description || 'No description' }}</p>
-      <div class="flex justify-between items-center pt-2 text-xs text-slate-600 dark:text-slate-400">
-        <span>Duration: <strong class="text-slate-800 dark:text-white">{{ course.duration || 'N/A' }}</strong></span>
-        <span>Code: <strong class="text-slate-800 dark:text-white">{{ course.code || 'N/A' }}</strong></span>
-      </div>
+  <!-- Header -->
+  <div class="flex items-center justify-between pb-1">
+    <div>
+      <h1 class="text-xl font-black text-white tracking-tight">Assigned Subjects</h1>
+      <p class="text-[11px] text-slate-400">Courses you are currently instructing</p>
     </div>
   </div>
+
+  <!-- Search Input -->
+  <div class="relative">
+    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+    <input type="text" [(ngModel)]="searchTerm" placeholder="Search assigned courses..."
+      class="w-full pl-9 pr-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none focus:border-primary-500">
+  </div>
+
+  <!-- Courses Feed -->
+  <div class="space-y-3">
+    <div *ngFor="let course of filteredCourses()"
+      class="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-md space-y-3">
+      
+      <!-- Course Banner / Image -->
+      <div class="aspect-video relative overflow-hidden bg-slate-800">
+        <img [src]="course.image_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=60'"
+          class="w-full h-full object-cover">
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"></div>
+        
+        <div class="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+          <div>
+            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+              <span class="px-2 py-0.5 bg-white/20 backdrop-blur-md text-white text-[9px] font-black uppercase tracking-wider rounded">
+                {{ course.course_id }}
+              </span>
+              <span *ngIf="isStandardCourse(course)" class="px-2 py-0.5 bg-indigo-500/30 backdrop-blur-md text-indigo-300 text-[9px] font-black uppercase tracking-wider rounded border border-indigo-500/30">
+                Standard
+              </span>
+            </div>
+            <h3 class="text-base font-black text-white mt-0.5 leading-snug">{{ course.name }}</h3>
+          </div>
+          <button (click)="viewSyllabus(course)"
+            class="px-3 py-1.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold active:scale-95 transition-all shadow-md flex items-center gap-1 shrink-0 ml-2"
+            title="View Syllabus">
+            <span>👁️</span> Syllabus
+          </button>
+        </div>
+      </div>
+
+      <!-- Footer Info -->
+      <div class="p-3 pt-0 flex items-center justify-between text-xs">
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Duration</span>
+        <span class="px-2.5 py-1 bg-slate-800 text-white rounded-lg font-bold">{{ course.duration || 'N/A' }}</span>
+      </div>
+
+      <!-- Standard Course Subjects -->
+      <div *ngIf="isStandardCourse(course)" class="p-3 pt-0 border-t border-slate-800/80 space-y-2">
+        <div class="flex items-center justify-between pt-2">
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+            <span>📚</span> Subjects
+          </span>
+          <span *ngIf="getHandledSubjects(course).length > 0" class="text-[9px] font-black text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+            Handling {{ getHandledSubjects(course).length }}
+          </span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <ng-container *ngFor="let sub of getCourseSubjects(course)">
+            <span *ngIf="isSubjectHandled(course, sub)" class="px-2.5 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-black flex items-center gap-1 shadow-sm">
+              <span>✨</span> {{ sub }} <span class="text-[8px] bg-emerald-500 text-white px-1 py-0.5 rounded font-black">Handling</span>
+            </span>
+            <span *ngIf="!isSubjectHandled(course, sub)" class="px-2.5 py-1 bg-slate-800 text-slate-400 rounded-lg text-xs font-medium border border-slate-700/50">
+              {{ sub }}
+            </span>
+          </ng-container>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="filteredCourses().length === 0" class="text-center py-12 bg-slate-900 rounded-3xl border border-slate-800 space-y-2">
+      <span class="text-4xl block">📚</span>
+      <h3 class="text-sm font-bold text-white">No Courses Found</h3>
+      <p class="text-xs text-slate-400 max-w-xs mx-auto">No assigned courses match your search criteria.</p>
+    </div>
+  </div>
+
 </div>

@@ -6,6 +6,7 @@ import { StudyMaterial, Course } from '../../models';
 import { ModalComponent } from '../../shared/ui/modal.component';
 import { GDriveEmbedPipe } from '../../shared/pipes/gdrive.pipe';
 import { SearchableSelectComponent } from '../../shared/ui/searchable-select.component';
+import { BACKEND_URL } from '../../../environments/environment';
 
 @Component({
   selector: 'app-student-study-material',
@@ -107,7 +108,7 @@ export class StudentStudyMaterialComponent implements OnInit {
     }
 
     const normalizedUrl = clean.startsWith('/') ? clean.slice(1) : clean;
-    const fullUrl = clean.startsWith('http') ? clean : `http://localhost:8081/${normalizedUrl}`;
+    const fullUrl = clean.startsWith('http') ? clean : `${BACKEND_URL}/${normalizedUrl}`;
     window.open(fullUrl, '_blank');
   }
 

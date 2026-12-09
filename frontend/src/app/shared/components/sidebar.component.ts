@@ -120,7 +120,6 @@ export class SidebarComponent implements OnInit {
           this.navItems.push({ label: 'My Exams', path: '/my-exams', icon: '📝' });
         }
         this.navItems.push({ label: 'Profile', path: '/profile', icon: '👤' });
-        this.navItems.push({ label: 'Settings', path: '/settings', icon: '⚙️' });
         return;
       }
 
@@ -178,8 +177,6 @@ export class SidebarComponent implements OnInit {
       if (this.planService.canUse('studyMaterial') && this.enableStudyMaterial) {
         this.navItems.push({ label: 'Study Material', path: '/study-material', icon: '📁' });
       }
-
-      this.navItems.push({ label: 'Settings', path: '/settings', icon: '⚙️' });
 
     } else {
       // Admin

@@ -60,10 +60,6 @@
                 <div
                     class="flex flex-col xl:flex-row xl:items-center justify-between bg-white dark:bg-slate-900 px-6 sm:px-8 py-5 rounded-[2rem] sm:rounded-[2.5rem] shadow-sm border border-slate-100 dark:border-slate-800/50 gap-4 flex-wrap">
                     <div class="flex items-center gap-4 sm:gap-6 min-w-0">
-                        <div
-                            class="w-12 h-12 sm:w-16 sm:h-16 bg-primary-50 dark:bg-primary-900/20 rounded-2xl sm:rounded-3xl flex items-center justify-center text-primary-600 dark:text-primary-400 text-xl sm:text-2xl font-black flex-shrink-0">
-                            {{ selectedCourse.name.charAt(0) }}
-                        </div>
                         <div class="min-w-0">
                             <h3 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white truncate"
                                 [title]="selectedCourse.name">
@@ -80,8 +76,8 @@
                             <select [(ngModel)]="selectedSubject"
                                 class="w-full pl-5 pr-9 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50 rounded-2xl text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-primary-500/20 transition-all cursor-pointer appearance-none">
                                 <option value="">All Subjects</option>
-                                <option *ngFor="let sub of parseCourseSubjects(selectedCourse.subjects)"
-                                    [value]="sub.name || sub">{{ sub.name || sub }}</option>
+                                <option *ngFor="let sub of currentCourseSubjects" [value]="sub.name || sub">{{ sub.name
+                                    || sub }}</option>
                             </select>
                             <span
                                 class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs">▼</span>
@@ -129,7 +125,7 @@
 
                         <h4 class="text-xl font-black text-slate-800 dark:text-white mb-2">{{ template.title }}</h4>
                         <p class="text-slate-400 dark:text-slate-500 font-medium text-sm mb-8">Contains {{
-                            template.questions.length }} questions</p>
+                            (template.questions?.length || 0) }} questions</p>
 
                         <div
                             class="pt-6 border-t border-slate-50 dark:border-slate-800/50 flex items-center justify-between gap-4">
@@ -796,8 +792,9 @@
                 </textarea>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-normal">
                     💡 <b>Format Tips:</b> Prefix questions with <code>1.</code>, options with <code>A) B) C) D)</code>,
-                    mark correct answer with <code>*</code> or <code>Answer: A</code>, and sections with
-                    <code>SECTION A</code>.
+                    mark correct answer with <code>*</code> or <code>Answer: A</code>, sections with
+                    <code>SECTION A</code>,
+                    and titles with <code>TITLE: Heading</code> or Roman numerals (e.g. <code>I. Heading</code>).
                 </p>
             </div>
 
@@ -875,7 +872,48 @@
                             </div>
                         </div>
 
-                        <div *ngIf="q.question_type !== 'section_break' && !q.is_section_break">
+                        <!-- TITLE / HEADER ITEM -->
+                        <div *ngIf="(q.is_section_title || q.question_type === 'section_header') && q.question_type !== 'section_break' && !q.is_section_break"
+                            class="flex items-center justify-between gap-2 text-indigo-600 dark:text-indigo-400 font-black text-xs">
+                            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                                <div class="cursor-grab active:cursor-grabbing p-0.5 text-indigo-500/70 hover:text-indigo-600 shrink-0"
+                                    title="Drag to reorder">
+                                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                                        <circle cx="9" cy="6" r="1.5" />
+                                        <circle cx="15" cy="6" r="1.5" />
+                                        <circle cx="9" cy="12" r="1.5" />
+                                        <circle cx="15" cy="12" r="1.5" />
+                                        <circle cx="9" cy="18" r="1.5" />
+                                        <circle cx="15" cy="18" r="1.5" />
+                                    </svg>
+                                </div>
+                                <span
+                                    class="px-1.5 py-0.5 bg-indigo-500 text-white text-[9px] rounded font-bold uppercase">TITLE</span>
+                                <span class="truncate">{{ q.question_text }}</span>
+                            </div>
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button type="button" (click)="moveParsedDocQuestionUp(idx); $event.stopPropagation()"
+                                    [disabled]="idx === 0" title="Move Up"
+                                    class="p-1 rounded text-slate-400 hover:text-indigo-600 disabled:opacity-20 disabled:hover:text-slate-400 cursor-pointer">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                            d="M5 15l7-7 7 7" />
+                                    </svg>
+                                </button>
+                                <button type="button" (click)="moveParsedDocQuestionDown(idx); $event.stopPropagation()"
+                                    [disabled]="idx === parsedDocQuestions.length - 1" title="Move Down"
+                                    class="p-1 rounded text-slate-400 hover:text-indigo-600 disabled:opacity-20 disabled:hover:text-slate-400 cursor-pointer">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                            d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- QUESTION ITEM -->
+                        <div
+                            *ngIf="!q.is_section_title && !q.is_section_break && q.question_type !== 'section_header' && q.question_type !== 'section_break'">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="flex items-start gap-1.5 min-w-0 flex-1">
                                     <div class="cursor-grab active:cursor-grabbing pt-0.5 text-slate-300 hover:text-slate-500 dark:hover:text-slate-300 shrink-0"
@@ -890,7 +928,8 @@
                                         </svg>
                                     </div>
                                     <p class="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug">
-                                        <span class="text-primary-600 dark:text-primary-400 font-black">Q{{ idx + 1
+                                        <span class="text-primary-600 dark:text-primary-400 font-black">Q{{
+                                            getQuestionNumberForList(parsedDocQuestions, idx)
                                             }}.</span> {{ q.question_text }}
                                     </p>
                                 </div>

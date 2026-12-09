@@ -11,6 +11,7 @@ import { ToastService } from '../../services/toast.service';
 import { BrandingHeaderComponent } from '../../shared/ui/branding-header.component';
 
 import { ExportHelper } from '../../shared/utils/export-helper';
+import { BACKEND_URL } from '../../../environments/environment';
 @Component({
     selector: 'app-public-exam-portal',
     standalone: true,
@@ -589,6 +590,6 @@ export class PublicExamPortalComponent implements OnInit {
         if (!imagePath) return '';
         if (imagePath.startsWith('http')) return imagePath;
         const normalizedPath = imagePath.startsWith('/') ? imagePath.slice(1) : imagePath;
-        return `http://localhost:8081/${normalizedPath}`;
+        return `${BACKEND_URL}/${normalizedPath}`;
     }
 }

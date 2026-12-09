@@ -42,7 +42,7 @@ import { forkJoin, Subscription, filter } from 'rxjs';
               </span>
             </div>
             <p class="text-slate-500 dark:text-slate-400 font-medium text-xs sm:text-sm mt-1">
-              Verify daily In & Out punch entries. Staff with both In and Out punches are marked <span class="font-bold text-emerald-500">Present</span>; missing punches are counted as <span class="font-bold text-rose-500">Absent</span>.
+              Verify daily In & Out punch entries. Thresholds: &ge; <span class="font-bold text-emerald-500">{{ staffAttendanceFullDayHours }}h Full Day</span>, &ge; <span class="font-bold text-amber-500">{{ staffAttendanceHalfDayHours }}h Half Day</span>, under threshold or missing punches as <span class="font-bold text-rose-500">Absent</span>.
             </p>
           </div>
 
@@ -66,9 +66,9 @@ import { forkJoin, Subscription, filter } from 'rxjs';
         </div>
 
         <!-- Metric KPI Cards -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
           <!-- Total Staff Card -->
-          <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-soft flex items-center justify-between">
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-soft flex items-center justify-between">
             <div>
               <p class="text-[11px] font-black uppercase tracking-wider text-slate-400">Total Staff</p>
               <h3 class="text-2xl sm:text-3xl font-black text-slate-800 dark:text-white mt-1">{{ staffAttendanceStats.total }}</h3>
@@ -80,29 +80,44 @@ import { forkJoin, Subscription, filter } from 'rxjs';
           </div>
 
           <!-- Present Today Card -->
-          <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-3xl border border-emerald-500/20 dark:border-emerald-500/30 shadow-soft flex items-center justify-between bg-gradient-to-br from-emerald-500/5 to-transparent">
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-emerald-500/20 dark:border-emerald-500/30 shadow-soft flex items-center justify-between bg-gradient-to-br from-emerald-500/5 to-transparent">
             <div>
               <div class="flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 <p class="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Present</p>
               </div>
               <h3 class="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">{{ staffAttendanceStats.present }}</h3>
-              <p class="text-[10px] font-bold text-slate-500 mt-1">Both In & Out punched</p>
+              <p class="text-[10px] font-bold text-slate-500 mt-1">&ge; {{ staffAttendanceFullDayHours }}h full day</p>
             </div>
             <div class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl shadow-sm">
               ✅
             </div>
           </div>
 
+          <!-- Half Day Today Card -->
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-amber-500/20 dark:border-amber-500/30 shadow-soft flex items-center justify-between bg-gradient-to-br from-amber-500/5 to-transparent">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <p class="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">Half Day</p>
+              </div>
+              <h3 class="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-1">{{ staffAttendanceStats.halfDay }}</h3>
+              <p class="text-[10px] font-bold text-slate-500 mt-1">&ge; {{ staffAttendanceHalfDayHours }}h worked</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl shadow-sm">
+              🌓
+            </div>
+          </div>
+
           <!-- Absent Today Card -->
-          <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-3xl border border-rose-500/20 dark:border-rose-500/30 shadow-soft flex items-center justify-between bg-gradient-to-br from-rose-500/5 to-transparent">
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-rose-500/20 dark:border-rose-500/30 shadow-soft flex items-center justify-between bg-gradient-to-br from-rose-500/5 to-transparent">
             <div>
               <div class="flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-rose-500"></span>
                 <p class="text-[11px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">Absent</p>
               </div>
               <h3 class="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 mt-1">{{ staffAttendanceStats.absent }}</h3>
-              <p class="text-[10px] font-bold text-slate-500 mt-1">Not punched / missing</p>
+              <p class="text-[10px] font-bold text-slate-500 mt-1">&lt; {{ staffAttendanceHalfDayHours }}h / missing</p>
             </div>
             <div class="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xl shadow-sm">
               ❌
@@ -110,16 +125,16 @@ import { forkJoin, Subscription, filter } from 'rxjs';
           </div>
 
           <!-- In-Progress (Punched In Only) -->
-          <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-3xl border border-amber-500/20 dark:border-amber-500/30 shadow-soft flex items-center justify-between bg-gradient-to-br from-amber-500/5 to-transparent">
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-sky-500/20 dark:border-sky-500/30 shadow-soft flex items-center justify-between bg-gradient-to-br from-sky-500/5 to-transparent col-span-2 sm:col-span-1">
             <div>
               <div class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                <p class="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">In Progress</p>
+                <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                <p class="text-[11px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400">In Progress</p>
               </div>
-              <h3 class="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-1">{{ staffAttendanceStats.inProgress }}</h3>
+              <h3 class="text-2xl sm:text-3xl font-black text-sky-600 dark:text-sky-400 mt-1">{{ staffAttendanceStats.inProgress }}</h3>
               <p class="text-[10px] font-bold text-slate-500 mt-1">Out punch pending</p>
             </div>
-            <div class="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-900/20 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xl shadow-sm">
               ⏳
             </div>
           </div>
@@ -147,6 +162,12 @@ import { forkJoin, Subscription, filter } from 'rxjs';
               <span>✅ Present</span>
               <span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px]">{{ staffAttendanceStats.present }}</span>
             </button>
+            <button (click)="staffStatusFilter = 'half_day'"
+                    [class]="staffStatusFilter === 'half_day' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                    class="px-3.5 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-1.5">
+              <span>🌓 Half Day</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px]">{{ staffAttendanceStats.halfDay }}</span>
+            </button>
             <button (click)="staffStatusFilter = 'absent'"
                     [class]="staffStatusFilter === 'absent' ? 'bg-rose-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
                     class="px-3.5 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-1.5">
@@ -154,7 +175,7 @@ import { forkJoin, Subscription, filter } from 'rxjs';
               <span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px]">{{ staffAttendanceStats.absent }}</span>
             </button>
             <button (click)="staffStatusFilter = 'in_progress'"
-                    [class]="staffStatusFilter === 'in_progress' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                    [class]="staffStatusFilter === 'in_progress' ? 'bg-sky-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
                     class="px-3.5 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-1.5">
               <span>⏳ Punched In</span>
               <span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px]">{{ staffAttendanceStats.inProgress }}</span>
@@ -243,28 +264,38 @@ import { forkJoin, Subscription, filter } from 'rxjs';
                   <!-- Attendance Status -->
                   <td class="py-4 px-6 text-center">
                     <div class="inline-flex flex-col items-center gap-1">
-                      <!-- Present Badge (Both In & Out Punched) -->
+                      <!-- Present Badge (Full Day >= Threshold) -->
                       <div *ngIf="staff.status === 'PRESENT'" class="flex flex-col items-center">
                         <span class="px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
                           <span>✅</span> Present
                         </span>
-                        <span class="text-[9px] font-semibold text-emerald-500/80 mt-0.5">In & Out Completed</span>
+                        <span class="text-[9px] font-semibold text-emerald-500/80 mt-0.5">Full Day (&ge; {{ staffAttendanceFullDayHours }}h)</span>
                       </div>
 
-                      <!-- Absent Badge (No punch records) -->
+                      <!-- Half Day Badge (Half Day >= Threshold) -->
+                      <div *ngIf="staff.status === 'HALF_DAY'" class="flex flex-col items-center">
+                        <span class="px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1.5 shadow-sm">
+                          <span>🌓</span> Half Day
+                        </span>
+                        <span class="text-[9px] font-semibold text-amber-500/80 mt-0.5">Half Day (&ge; {{ staffAttendanceHalfDayHours }}h)</span>
+                      </div>
+
+                      <!-- Absent Badge (No punch or below half day hours) -->
                       <div *ngIf="staff.status === 'ABSENT'" class="flex flex-col items-center">
                         <span class="px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 flex items-center gap-1.5 shadow-sm">
                           <span>❌</span> Absent
                         </span>
-                        <span class="text-[9px] font-semibold text-rose-400/80 mt-0.5">No punch today</span>
+                        <span class="text-[9px] font-semibold text-rose-400/80 mt-0.5">
+                          {{ staff.hasIn && staff.hasOut ? '< ' + staffAttendanceHalfDayHours + 'h (Under Hours)' : 'No punch today' }}
+                        </span>
                       </div>
 
-                      <!-- Punched In Only (Pending Out Punch -> Counted as Absent/Incomplete) -->
+                      <!-- Punched In Only (Pending Out Punch) -->
                       <div *ngIf="staff.status === 'IN_PROGRESS'" class="flex flex-col items-center">
-                        <span class="px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1.5 shadow-sm">
-                          <span>⏳</span> Incomplete
+                        <span class="px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/30 flex items-center gap-1.5 shadow-sm">
+                          <span>⏳</span> Punched In
                         </span>
-                        <span class="text-[9px] font-semibold text-amber-500/80 mt-0.5">Absent (Out Pending)</span>
+                        <span class="text-[9px] font-semibold text-sky-500/80 mt-0.5">Out Punch Pending</span>
                       </div>
                     </div>
                   </td>
@@ -442,11 +473,14 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   // Staff Attendance Dashboard State
   staffListWithAttendance: any[] = [];
   staffSearchQuery = '';
-  staffStatusFilter: 'all' | 'present' | 'absent' | 'in_progress' = 'all';
+  staffStatusFilter: 'all' | 'present' | 'half_day' | 'absent' | 'in_progress' = 'all';
   loadingStaffAttendance = false;
+  staffAttendanceHalfDayHours = 4;
+  staffAttendanceFullDayHours = 8;
   staffAttendanceStats = {
     total: 0,
     present: 0,
+    halfDay: 0,
     absent: 0,
     inProgress: 0,
     rate: 0
@@ -556,9 +590,26 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
     forkJoin({
       staff: this.dataService.getStaff(),
-      dayBook: this.dataService.getDayBook(this.selectedDate)
+      dayBook: this.dataService.getDayBook(this.selectedDate),
+      settings: this.dataService.getSettings()
     }).subscribe({
-      next: ({ staff, dayBook }) => {
+      next: ({ staff, dayBook, settings }) => {
+        // Parse dynamic thresholds from basicSettings
+        const rawBasic = settings?.basic_settings || settings?.basicSettings;
+        if (rawBasic) {
+          try {
+            const parsed = typeof rawBasic === 'string' ? JSON.parse(rawBasic) : rawBasic;
+            if (parsed.staffAttendanceHalfDayHours !== undefined && parsed.staffAttendanceHalfDayHours !== null && parsed.staffAttendanceHalfDayHours !== '') {
+              this.staffAttendanceHalfDayHours = Number(parsed.staffAttendanceHalfDayHours) || 4;
+            }
+            if (parsed.staffAttendanceFullDayHours !== undefined && parsed.staffAttendanceFullDayHours !== null && parsed.staffAttendanceFullDayHours !== '') {
+              this.staffAttendanceFullDayHours = Number(parsed.staffAttendanceFullDayHours) || 8;
+            }
+          } catch (e) {
+            console.warn('Could not parse basic settings for staff attendance', e);
+          }
+        }
+
         const attendanceList: any[] = dayBook?.staffAttendance || [];
         const attendanceMap = new Map<string, any>();
         for (const item of attendanceList) {
@@ -566,6 +617,9 @@ export class AttendanceComponent implements OnInit, OnDestroy {
         }
 
         const activeStaff = (staff || []).filter((s: any) => (s.status || 'active').toLowerCase() !== 'inactive');
+
+        const halfThreshold = Number(this.staffAttendanceHalfDayHours) || 4;
+        const fullThreshold = Number(this.staffAttendanceFullDayHours) || 8;
 
         const list = activeStaff.map((s: any) => {
           const punch = attendanceMap.get(String(s.id));
@@ -575,14 +629,28 @@ export class AttendanceComponent implements OnInit, OnDestroy {
           const hasIn = !!loginTime;
           const hasOut = !!logoutTime;
 
-          let status: 'PRESENT' | 'ABSENT' | 'IN_PROGRESS' = 'ABSENT';
+          let status: 'PRESENT' | 'HALF_DAY' | 'ABSENT' | 'IN_PROGRESS' = 'ABSENT';
           let statusLabel = 'Absent';
 
-          // Rule: If both In and Out punches are created, staff is Present.
-          // If neither or only one punch exists, staff is Absent (or pending out punch).
+          const durationMinutes = this.calculateDurationMinutes(loginTime, logoutTime);
+          const workingHours = durationMinutes / 60;
+
+          // Threshold-based status rule:
+          // workingHours >= fullThreshold => PRESENT
+          // workingHours >= halfThreshold => HALF_DAY
+          // workingHours < halfThreshold or missing punch => ABSENT
+          // hasIn && !hasOut => IN_PROGRESS
           if (hasIn && hasOut) {
-            status = 'PRESENT';
-            statusLabel = 'Present';
+            if (workingHours >= fullThreshold) {
+              status = 'PRESENT';
+              statusLabel = 'Present';
+            } else if (workingHours >= halfThreshold) {
+              status = 'HALF_DAY';
+              statusLabel = 'Half Day Present';
+            } else {
+              status = 'ABSENT';
+              statusLabel = 'Absent (Under Hours)';
+            }
           } else if (hasIn && !hasOut) {
             status = 'IN_PROGRESS';
             statusLabel = 'Punched In (Pending Out)';
@@ -600,6 +668,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
             formattedLoginTime: this.formatPunchTime(loginTime),
             formattedLogoutTime: this.formatPunchTime(logoutTime),
             duration: durationStr,
+            durationMinutes,
+            workingHours,
             status,
             statusLabel,
             hasIn,
@@ -621,14 +691,15 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   computeStaffStats(list: any[]) {
     const total = list.length;
     const present = list.filter(s => s.status === 'PRESENT').length;
+    const halfDay = list.filter(s => s.status === 'HALF_DAY').length;
     const inProgress = list.filter(s => s.status === 'IN_PROGRESS').length;
-    // Those who have not completed both punches are considered Absent
-    const absent = total - present;
-    const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+    const absent = list.filter(s => s.status === 'ABSENT').length;
+    const rate = total > 0 ? Math.round(((present + halfDay * 0.5) / total) * 100) : 0;
 
     this.staffAttendanceStats = {
       total,
       present,
+      halfDay,
       absent,
       inProgress,
       rate
@@ -650,8 +721,11 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       if (this.staffStatusFilter === 'present') {
         return staff.status === 'PRESENT';
       }
+      if (this.staffStatusFilter === 'half_day') {
+        return staff.status === 'HALF_DAY';
+      }
       if (this.staffStatusFilter === 'absent') {
-        return staff.status === 'ABSENT' || staff.status === 'IN_PROGRESS';
+        return staff.status === 'ABSENT';
       }
       if (this.staffStatusFilter === 'in_progress') {
         return staff.status === 'IN_PROGRESS';
@@ -689,6 +763,21 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       return `${h}h ${m}m`;
     } catch {
       return '—';
+    }
+  }
+
+  calculateDurationMinutes(login: string | null, logout: string | null): number {
+    if (!login || !logout) return 0;
+    try {
+      const inParts = login.split(':').map(Number);
+      const outParts = logout.split(':').map(Number);
+      const inMins = inParts[0] * 60 + inParts[1];
+      const outMins = outParts[0] * 60 + outParts[1];
+      let diff = outMins - inMins;
+      if (diff < 0) diff += 24 * 60;
+      return diff;
+    } catch {
+      return 0;
     }
   }
 

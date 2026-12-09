@@ -1,0 +1,1 @@
+import{a}from"./chunk-FPAZY3C5.js";import"./chunk-L2ZGCDUC.js";import"./chunk-DXA33MUX.js";import"./chunk-RG6B3OBC.js";import"./chunk-PLFOT3IE.js";import"./chunk-KAT7YFEL.js";export{a as StaffCoursesComponent};

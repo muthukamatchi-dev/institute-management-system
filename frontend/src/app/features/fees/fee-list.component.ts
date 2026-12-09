@@ -15,6 +15,9 @@ import { CustomFieldsRendererComponent } from '../../shared/ui/custom-fields-ren
 import { ViewChild } from '@angular/core';
 import { ExportHelper } from '../../shared/utils/export-helper';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
+import { BACKEND_URL } from '../../../environments/environment';
+
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 @Component({
   selector: 'app-fee-list',
@@ -43,6 +46,13 @@ export class FeeListComponent implements OnInit {
     enabled: false
   };
 
+  // Receipt Preview Modal state
+  isReceiptPreviewModalOpen = false;
+  receiptPreviewUrl: SafeResourceUrl | null = null;
+  receiptPreviewBlobUrl: string = '';
+  currentReceiptDoc: any = null;
+  currentReceiptFileName: string = '';
+
   isImportModalOpen = false;
   isGuidanceOpen = false;
   importFile: File | null = null;
@@ -69,7 +79,11 @@ export class FeeListComponent implements OnInit {
     date: new Date().toISOString().split('T')[0]
   };
 
-  constructor(private dataService: DataService, private toastService: ToastService) { }
+  constructor(
+    protected dataService: DataService,
+    protected toastService: ToastService,
+    protected sanitizer: DomSanitizer
+  ) { }
 
   ngOnInit() {
     this.loadFees();
@@ -518,4 +532,402 @@ export class FeeListComponent implements OnInit {
   toggleGuidance() {
     this.isGuidanceOpen = !this.isGuidanceOpen;
   }
+
+  // --- Fee Receipt PDF Generation & Preview ---
+  openPreviewInNewTab() {
+    if (this.receiptPreviewBlobUrl) {
+      window.open(this.receiptPreviewBlobUrl, '_blank');
+    }
+  }
+
+  downloadCurrentReceipt() {
+    if (this.currentReceiptDoc && this.currentReceiptFileName) {
+      this.currentReceiptDoc.save(this.currentReceiptFileName);
+      this.toastService.success('Fee receipt downloaded successfully.');
+    }
+  }
+
+  closeReceiptPreviewModal() {
+    this.isReceiptPreviewModalOpen = false;
+    if (this.receiptPreviewBlobUrl) {
+      URL.revokeObjectURL(this.receiptPreviewBlobUrl);
+      this.receiptPreviewBlobUrl = '';
+    }
+    this.receiptPreviewUrl = null;
+    this.currentReceiptDoc = null;
+  }
+
+  previewFeeReceipt(fee: FeeRecord, event?: Event) {
+    if (event) event.stopPropagation();
+    this.handleFeeRecordReceipt(fee, 'preview');
+  }
+
+  downloadFeeReceipt(fee: FeeRecord, event?: Event) {
+    if (event) event.stopPropagation();
+    this.handleFeeRecordReceipt(fee, 'download');
+  }
+
+  private handleFeeRecordReceipt(fee: FeeRecord, mode: 'preview' | 'download') {
+    this.selectedFeeInfo = fee;
+    this.dataService.getStudentReceipts(fee.studentId).subscribe({
+      next: (receipts) => {
+        this.feeHistory = receipts;
+        if (receipts && receipts.length > 0) {
+          // Use latest receipt
+          this.generateReceiptPDF(receipts[0], mode, fee);
+        } else {
+          // Fallback if no individual receipts exist yet
+          const pseudo = {
+            receiptNo: 'REC-' + (fee.regNumber || fee.studentId),
+            amount: fee.paidAmount,
+            date: fee.lastPaymentDate || new Date().toISOString().split('T')[0],
+            method: fee.paymentMethod || 'Cash',
+            refNo: fee.refNo || '-'
+          };
+          this.generateReceiptPDF(pseudo, mode, fee);
+        }
+      },
+      error: () => {
+        const pseudo = {
+          receiptNo: 'REC-' + (fee.regNumber || fee.studentId),
+          amount: fee.paidAmount,
+          date: fee.lastPaymentDate || new Date().toISOString().split('T')[0],
+          method: fee.paymentMethod || 'Cash',
+          refNo: fee.refNo || '-'
+        };
+        this.generateReceiptPDF(pseudo, mode, fee);
+      }
+    });
+  }
+
+  async generateReceiptPDF(receipt: any, mode: 'download' | 'preview' = 'download', feeOverride?: FeeRecord) {
+    const fee = feeOverride || this.selectedFeeInfo;
+    if (!fee) {
+      this.toastService.warning('No fee record selected for receipt generation.');
+      return;
+    }
+
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) as any;
+    const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
+    const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
+    const margin = 14;
+    const contentWidth = pageWidth - margin * 2; // 182mm
+
+    // Add Institutional Branding Header with logo and company header (matches standard format)
+    const startY = await ExportHelper.addPDFHeader(doc, this.settings, 'FEE PAYMENT RECEIPT');
+
+    let y = startY;
+
+    // Look up student details if available
+    const student = this.students?.find(s => String(s.id) === String(fee.studentId));
+
+    const receiptNo = receipt.receiptNo || receipt.receipt_no || ('REC-' + (fee.regNumber || '001'));
+    const paymentDate = receipt.date || receipt.payment_date || fee.lastPaymentDate || new Date().toISOString().split('T')[0];
+    const paymentMethod = receipt.method || receipt.payment_method || fee.paymentMethod || 'Cash';
+    const refNo = receipt.refNo || receipt.ref_no || fee.refNo || 'N/A';
+    const amount = Number(receipt.amount || receipt.amount_paid || fee.paidAmount || 0);
+
+    // ── Outer Framing Border ──
+    doc.setDrawColor(226, 232, 240); // slate-200
+    doc.setLineWidth(0.4);
+    doc.roundedRect(margin - 4, 10, contentWidth + 8, pageHeight - 20, 3, 3);
+
+    // ── Metadata Bar: Receipt No, Date, Status Badge ──
+    doc.setFillColor(248, 250, 252); // slate-50
+    doc.roundedRect(margin, y, contentWidth, 11, 2, 2, 'F');
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(margin, y, contentWidth, 11, 2, 2, 'S');
+
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 41, 59); // slate-800
+    doc.text(`RECEIPT NO: ${receiptNo}`, margin + 5, y + 7.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139); // slate-500
+    doc.text(`Payment Date: ${paymentDate}`, pageWidth / 2, y + 7.5, { align: 'center' });
+
+    // Status Pill
+    doc.setFillColor(16, 185, 129); // emerald-500
+    doc.roundedRect(pageWidth - margin - 26, y + 2.2, 22, 6.5, 1.5, 1.5, 'F');
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 255, 255);
+    doc.text('PAID', pageWidth - margin - 15, y + 6.7, { align: 'center' });
+
+    y += 16;
+
+    // ── Student & Course Information Card ──
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(margin, y, contentWidth, 32, 2, 2, 'F');
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(margin, y, contentWidth, 32, 2, 2, 'S');
+
+    const col1X = margin + 6;
+    const col2X = pageWidth / 2 + 4;
+    let cardY = y + 6.5;
+
+    // Row 1
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(148, 163, 184); // slate-400
+    doc.text('STUDENT NAME', col1X, cardY);
+    doc.text('COURSE / PROGRAM', col2X, cardY);
+
+    cardY += 4.5;
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42); // slate-900
+    doc.text(fee.studentName || student?.name || 'N/A', col1X, cardY);
+    doc.text(fee.courseName || student?.courseName || 'N/A', col2X, cardY);
+
+    cardY += 8.5;
+    // Row 2
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(148, 163, 184);
+    doc.text('REGISTRATION NUMBER', col1X, cardY);
+    doc.text('BATCH / SCHEDULE', col2X, cardY);
+
+    cardY += 4.5;
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text(fee.regNumber || student?.regNumber || 'N/A', col1X, cardY);
+    const batchInfo = [fee.batchName || student?.batchName, student?.timing].filter(Boolean).join(' • ') || 'N/A';
+    doc.text(batchInfo, col2X, cardY);
+
+    y += 37;
+
+    // ── Payment Particulars Table ──
+    autoTable(doc, {
+      startY: y,
+      head: [['SL', 'PARTICULARS / DESCRIPTION', 'PAYMENT MODE', 'REF / TXN NO', 'AMOUNT (INR)']],
+      body: [
+        [
+          '1',
+          'Course / Tuition Fee Installment Payment',
+          paymentMethod,
+          refNo,
+          `Rs. ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        ]
+      ],
+      foot: [
+        [
+          '',
+          'TOTAL AMOUNT RECEIVED IN THIS RECEIPT',
+          '',
+          '',
+          `Rs. ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        ]
+      ],
+      theme: 'grid',
+      styles: {
+        font: 'helvetica',
+        fontSize: 8.5,
+        cellPadding: 3.5,
+        lineColor: [226, 232, 240],
+        lineWidth: 0.3,
+        textColor: [51, 65, 85]
+      },
+      headStyles: {
+        fillColor: [59, 130, 246], // Primary blue matching header
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5
+      },
+      footStyles: {
+        fillColor: [241, 245, 249], // slate-100
+        textColor: [15, 23, 42],
+        fontStyle: 'bold',
+        fontSize: 9
+      },
+      columnStyles: {
+        0: { cellWidth: 12, halign: 'center' },
+        1: { cellWidth: 70 },
+        2: { cellWidth: 32, halign: 'center' },
+        3: { cellWidth: 34, halign: 'center' },
+        4: { cellWidth: 34, halign: 'right', fontStyle: 'bold' }
+      },
+      margin: { left: margin, right: margin }
+    });
+
+    y = (doc as any).lastAutoTable.finalY + 7;
+
+    // ── Student Fee Ledger / Account Balance Box ──
+    doc.setFillColor(240, 253, 244); // emerald-50
+    doc.roundedRect(margin, y, contentWidth, 30, 2, 2, 'F');
+    doc.setDrawColor(187, 247, 208); // emerald-200
+    doc.roundedRect(margin, y, contentWidth, 30, 2, 2, 'S');
+
+    doc.setFontSize(8.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(21, 128, 61); // emerald-700
+    doc.text('FEE ACCOUNT SUMMARY & BALANCE STATEMENT', margin + 5, y + 6.5);
+
+    // 4 metric columns inside ledger box
+    const sumColWidth = contentWidth / 4;
+    const sumRowY = y + 14.5;
+
+    // Col 1: Total Fees
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text('TOTAL COURSE FEE', margin + 5, sumRowY);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Rs. ${(fee.totalAmount || 0).toLocaleString('en-IN')}`, margin + 5, sumRowY + 6.5);
+
+    // Col 2: Total Paid to Date
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text('TOTAL PAID TO DATE', margin + sumColWidth + 2, sumRowY);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(16, 185, 129);
+    doc.text(`Rs. ${(fee.paidAmount || 0).toLocaleString('en-IN')}`, margin + sumColWidth + 2, sumRowY + 6.5);
+
+    // Col 3: Balance Due
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text('BALANCE DUE', margin + sumColWidth * 2 + 2, sumRowY);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    const isOverdue = (fee.balanceAmount || 0) > 0;
+    doc.setTextColor(isOverdue ? 225 : 16, isOverdue ? 29 : 185, isOverdue ? 72 : 129);
+    doc.text(`Rs. ${(fee.balanceAmount || 0).toLocaleString('en-IN')}`, margin + sumColWidth * 2 + 2, sumRowY + 6.5);
+
+    // Col 4: Account Status
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text('ACCOUNT STATUS', margin + sumColWidth * 3 + 2, sumRowY);
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(fee.balanceAmount <= 0 ? 16 : 217, fee.balanceAmount <= 0 ? 185 : 119, fee.balanceAmount <= 0 ? 129 : 6);
+    doc.text(fee.balanceAmount <= 0 ? 'FULLY PAID' : 'PARTIALLY PAID', margin + sumColWidth * 3 + 2, sumRowY + 6.5);
+
+    y += 35;
+
+    // ── Amount in Words ──
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(margin, y, contentWidth, 12, 2, 2, 'F');
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(margin, y, contentWidth, 12, 2, 2, 'S');
+
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(71, 85, 105);
+    doc.text('Amount in Words:', margin + 4, y + 5);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(15, 23, 42);
+    doc.text(this.numberToWords(amount), margin + 35, y + 5);
+
+    y += 16;
+
+    // ── Terms & Conditions ──
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(100, 116, 139);
+    doc.text('TERMS & CONDITIONS:', margin, y);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.text('1. Fees once paid are strictly non-refundable and non-transferable under any circumstances.', margin, y + 4.5);
+    doc.text('2. This official receipt is valid subject to realization of cheque / digital bank transactions.', margin, y + 8.5);
+    doc.text('3. Please preserve this receipt for future reference, test entry, and certificate issuance.', margin, y + 12.5);
+
+    // ── Signatures ──
+    const sigY = pageHeight - 38;
+    const sigWidth = 52;
+
+    doc.setDrawColor(148, 163, 184);
+    doc.setLineWidth(0.4);
+
+    // Left Signature: Student / Parent
+    doc.line(margin + 5, sigY, margin + 5 + sigWidth, sigY);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(71, 85, 105);
+    doc.text('Student / Parent Signature', margin + 5 + sigWidth / 2, sigY + 5, { align: 'center' });
+
+    // Right Signature: Authorized Signatory
+    const rightSigX = pageWidth - margin - 5 - sigWidth;
+    doc.line(rightSigX, sigY, rightSigX + sigWidth, sigY);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(71, 85, 105);
+    doc.text('Authorized Signatory', rightSigX + sigWidth / 2, sigY + 5, { align: 'center' });
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(148, 163, 184);
+    doc.text(this.settings?.institute_name || 'Accounts Department', rightSigX + sigWidth / 2, sigY + 9, { align: 'center' });
+
+    // ── Footer ──
+    const footerY = pageHeight - 16;
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(margin, footerY - 2, pageWidth - margin, footerY - 2);
+
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(148, 163, 184);
+    doc.text('This is a computer-generated official receipt • LearnNexa Institute Management System', pageWidth / 2, footerY + 2, { align: 'center' });
+    doc.text(`Generated on: ${new Date().toLocaleString()}`, pageWidth / 2, footerY + 5.5, { align: 'center' });
+
+    const safeStudentName = (fee.studentName || 'Student').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const fileName = `Fee_Receipt_${receiptNo}_${safeStudentName}.pdf`;
+
+    if (mode === 'preview') {
+      const pdfBlob = doc.output('blob');
+      const blobUrl = URL.createObjectURL(pdfBlob);
+      this.receiptPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(blobUrl);
+      this.receiptPreviewBlobUrl = blobUrl;
+      this.currentReceiptDoc = doc;
+      this.currentReceiptFileName = fileName;
+      this.isReceiptPreviewModalOpen = true;
+    } else {
+      doc.save(fileName);
+      this.toastService.success(`Receipt ${receiptNo} downloaded.`);
+    }
+  }
+
+  private numberToWords(num: number): string {
+    if (num === 0) return 'Zero Rupees Only';
+
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+      'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+    const convertGroup = (n: number): string => {
+      if (n === 0) return '';
+      if (n < 20) return ones[n];
+      if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '');
+      return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' and ' + convertGroup(n % 100) : '');
+    };
+
+    const absNum = Math.abs(Math.floor(num));
+    let result = '';
+
+    if (absNum >= 10000000) {
+      result += convertGroup(Math.floor(absNum / 10000000)) + ' Crore ';
+    }
+    const lakhs = Math.floor((absNum % 10000000) / 100000);
+    if (lakhs) {
+      result += convertGroup(lakhs) + ' Lakh ';
+    }
+    const thousands = Math.floor((absNum % 100000) / 1000);
+    if (thousands) {
+      result += convertGroup(thousands) + ' Thousand ';
+    }
+    const remainder = absNum % 1000;
+    if (remainder) {
+      result += convertGroup(remainder);
+    }
+
+    return result.trim() + ' Rupees Only';
+  }
 }
+

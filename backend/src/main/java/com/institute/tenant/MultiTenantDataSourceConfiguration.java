@@ -7,8 +7,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
 import javax.sql.DataSource;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Configuration
 public class MultiTenantDataSourceConfiguration {
@@ -25,42 +25,64 @@ public class MultiTenantDataSourceConfiguration {
     @Value("${spring.datasource.driver-class-name}")
     private String driverClassName;
 
-    private final Map<Object, Object> dataSources = new ConcurrentHashMap<>();
+    @Value("${app.db.superadmin.name:SuperAdmin_Classivo_Tenants}")
+    private String superadminDbName;
+
+    @Value("${app.db.shared.name:Classivo_Shared_Tenants}")
+    private String sharedDbName;
 
     @Bean
     @Primary
     public DataSource dataSource() {
-        TenantDataSourceRouter routingDataSource = new TenantDataSourceRouter();
-        
-        // Create a default data source
-        DataSource defaultDataSource = createDataSource("institute_db");
-        dataSources.put("default", defaultDataSource);
-        
+        DataSource superadminDataSource = createDataSourceForDb(superadminDbName, "Hikari-SuperAdmin-Pool");
+        DataSource sharedDataSource = createDataSourceForDb(sharedDbName, "Hikari-Shared-Pool");
+
+        TenantDataSourceRouter routingDataSource = new TenantDataSourceRouter(
+                baseUrl, username, password, driverClassName, superadminDbName, sharedDbName, superadminDataSource, sharedDataSource
+        );
+
+        Map<Object, Object> dataSources = new HashMap<>();
+        // Superadmin mappings (DB-1)
+        dataSources.put("superadmin", superadminDataSource);
+        dataSources.put(superadminDbName, superadminDataSource);
+        dataSources.put(superadminDbName.toLowerCase(), superadminDataSource);
+        dataSources.put("SYSTEM", superadminDataSource);
+        dataSources.put("system", superadminDataSource);
+
+        // Shared tenant mappings (DB-2)
+        dataSources.put("shared", sharedDataSource);
+        dataSources.put(sharedDbName, sharedDataSource);
+        dataSources.put(sharedDbName.toLowerCase(), sharedDataSource);
+        dataSources.put("Classivo_Shared_Tenants", sharedDataSource);
+        dataSources.put("classivo_shared_tenants", sharedDataSource);
+        dataSources.put("default", sharedDataSource);
+
         routingDataSource.setTargetDataSources(dataSources);
-        routingDataSource.setDefaultTargetDataSource(defaultDataSource);
-        
+        routingDataSource.setDefaultTargetDataSource(superadminDataSource);
+        routingDataSource.afterPropertiesSet();
+
         return routingDataSource;
     }
 
-    public DataSource createDataSource(String tenantId) {
-        // Construct URL based on tenant ID if needed
-        // For simplicity, we assume tenantId IS the db name or part of it
-        String url = baseUrl.replace("institute_db", tenantId);
-        
+    private DataSource createDataSourceForDb(String dbName, String poolName) {
+        String url = buildUrlForDatabase(dbName);
+
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setJdbcUrl(url);
         dataSource.setUsername(username);
         dataSource.setPassword(password);
         dataSource.setDriverClassName(driverClassName);
-        
+        dataSource.setMaximumPoolSize(15);
+        dataSource.setPoolName(poolName);
         return dataSource;
     }
 
-    // Method to add new tenant data source at runtime
-    public void addTenantDataSource(String tenantId) {
-        if (!dataSources.containsKey(tenantId)) {
-            dataSources.put(tenantId, createDataSource(tenantId));
-            // Trigger refresh if needed, however RoutingDataSource will look up by key
-        }
+    private String buildUrlForDatabase(String dbName) {
+        int queryIndex = baseUrl.indexOf('?');
+        String params = queryIndex != -1 ? baseUrl.substring(queryIndex) : "";
+        String baseWithoutParams = queryIndex != -1 ? baseUrl.substring(0, queryIndex) : baseUrl;
+        int lastSlash = baseWithoutParams.lastIndexOf('/');
+        String rootUrl = lastSlash != -1 ? baseWithoutParams.substring(0, lastSlash) : baseWithoutParams;
+        return rootUrl + "/" + dbName + params;
     }
 }

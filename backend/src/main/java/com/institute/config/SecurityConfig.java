@@ -56,7 +56,10 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         // Public endpoints (no auth required)
+                        .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/test-login").permitAll()
+                        .requestMatchers("/api/auth/test-config").permitAll()
                         .requestMatchers("/api/auth/superadmin/login").permitAll()
                         .requestMatchers("/api/auth/validate-tenant").permitAll()
                         .requestMatchers("/api/auth/tenant-info").permitAll()
@@ -69,13 +72,19 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/exams/external").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/exams/external_submission_details").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/institute/settings").permitAll()
+                        .requestMatchers("/api/institute/test_smtp").permitAll()
+                        .requestMatchers("/api/institute/notify_absence").permitAll()
                         .requestMatchers("/uploads/**").permitAll()
                         .requestMatchers("/api/exams/external_exam_for_portal/**").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Static frontend resources & SPA entry points
+                        .requestMatchers("/", "/index.html", "/*.js", "/*.css", "/*.ico", "/*.png", "/*.jpg", "/*.svg", "/*.webmanifest", "/*.json", "/icons/**", "/assets/**").permitAll()
                         // Super Admin endpoints require ROLE_SUPER_ADMIN
                         .requestMatchers("/api/admin/**").hasRole("SUPER_ADMIN")
-                        // All other endpoints require authentication
-                        .anyRequest().authenticated())
+                        // All other API endpoints require authentication
+                        .requestMatchers("/api/**").authenticated()
+                        // Non-API routes (SPA frontend) are publicly accessible
+                        .anyRequest().permitAll())
                 .addFilterBefore(rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(tenantInterceptor, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(tokenAuthFilter, UsernamePasswordAuthenticationFilter.class);

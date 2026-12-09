@@ -25,6 +25,18 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
 
     const isAuthEndpoint = req.url.includes('/login') || req.url.includes('/logout');
 
+    // Target Database override (ONLY for Dev / Test environment on bare localhost, NEVER on client tenant subdomains)
+    const isBareLocalhost = (typeof window !== 'undefined') &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+        !subdomain &&
+        tenantService.isMainDomain();
+
+    const targetDb = localStorage.getItem('targetDatabase');
+    if (targetDb && isBareLocalhost) {
+        headers['X-Database'] = targetDb;
+        headers['X-Tenant-Database'] = targetDb;
+    }
+
     // Send subdomain for tenant resolution whenever on a tenant subdomain (e.g., apple-academy.localhost)
     if (subdomain) {
         headers['X-Tenant-Subdomain'] = subdomain;

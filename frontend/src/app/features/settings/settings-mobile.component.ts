@@ -11,6 +11,8 @@ import { GoogleDriveService } from '../../services/gdrive.service';
 import { ModalComponent } from '../../shared/ui/modal.component';
 import { SettingsComponent } from './settings.component';
 
+import { Router } from '@angular/router';
+
 @Component({
   selector: 'app-settings-mobile',
   standalone: true,
@@ -27,8 +29,9 @@ export class SettingsMobileComponent extends SettingsComponent {
     branchContext: BranchContextService,
     authService: AuthService,
     planService: PlanService,
-    gdriveService: GoogleDriveService
+    gdriveService: GoogleDriveService,
+    router: Router
   ) {
-    super(dataService, themeService, toastService, branchContext, authService, planService, gdriveService);
+    super(dataService, themeService, toastService, branchContext, authService, planService, gdriveService, router);
   }
 }

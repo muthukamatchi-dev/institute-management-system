@@ -124,6 +124,9 @@ public class InstituteSetting {
     @Column(name = "basic_settings", columnDefinition = "TEXT")
     private String basicSettings;
 
+    @Column(name = "branch_settings", columnDefinition = "TEXT")
+    private String branchSettings;
+
     @Column(name = "gdrive_backup_url", length = 500)
     private String gdriveBackupUrl;
 

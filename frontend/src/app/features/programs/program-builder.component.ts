@@ -5,18 +5,20 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { DataService } from '../../services/data.service';
 import { ToastService } from '../../services/toast.service';
 import { ModalComponent } from '../../shared/ui/modal.component';
+import { SearchableSelectComponent } from '../../shared/ui/searchable-select.component';
 import { Course } from '../../models';
 
 @Component({
   selector: 'app-program-builder',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, ModalComponent],
+  imports: [CommonModule, FormsModule, RouterModule, ModalComponent, SearchableSelectComponent],
   templateUrl: './program-builder.component.html'
 })
 export class ProgramBuilderComponent implements OnInit {
   programId: string = '';
   program: any = null;
   courses: Course[] = [];
+  courseOptions: any[] = [];
   modules: any[] = [];
 
   isAddModalOpen = false;
@@ -63,7 +65,20 @@ export class ProgramBuilderComponent implements OnInit {
   }
 
   loadCourses() {
-    this.dataService.getCourses().subscribe(data => this.courses = data);
+    this.dataService.getCourses().subscribe(data => {
+      this.courses = data || [];
+      this.formatCourseOptions();
+    });
+  }
+
+  formatCourseOptions() {
+    this.courseOptions = (this.courses || []).map(c => ({
+      id: c.id,
+      name: `${c.name} (${c.duration || 'Standard'} - ₹${Number(c.fees || 0).toLocaleString()})`,
+      courseName: c.name,
+      subLabel: `${c.duration || 'Standard'} • ₹${Number(c.fees || 0).toLocaleString()}`,
+      course: c
+    }));
   }
 
   openAddModal() {
@@ -75,9 +90,11 @@ export class ProgramBuilderComponent implements OnInit {
     this.isAddModalOpen = false;
   }
 
-  onCourseSelect() {
-    const selected = this.courses.find(c => String(c.id) === String(this.newModule.courseId));
-    if (selected && !this.newModule.moduleName) {
+  onCourseSelect(selectedOption?: any) {
+    const selectedCourseId = selectedOption?.id !== undefined ? selectedOption.id : this.newModule.courseId;
+    this.newModule.courseId = selectedCourseId;
+    const selected = this.courses.find(c => String(c.id) === String(selectedCourseId));
+    if (selected && (!this.newModule.moduleName || this.courses.some(c => c.name === this.newModule.moduleName))) {
       this.newModule.moduleName = selected.name;
     }
   }

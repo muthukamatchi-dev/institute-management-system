@@ -1,9 +1,9 @@
 ---
 name: exam-system
-description: Guidelines, architectures, and conventions for Classivo internal and external exam portals, question types, section handling, and candidate submissions.
+description: Guidelines, architectures, and conventions for LearnNexa internal and external exam portals, question types, section handling, and candidate submissions.
 ---
 
-# Classivo Exam & Assessment System
+# LearnNexa Exam & Assessment System
 
 ## 1. Architecture Overview
 - **Shared Assessment Component**:
@@ -48,3 +48,19 @@ description: Guidelines, architectures, and conventions for Classivo internal an
 - If all questions are answered:
   - Show **Assessment Complete** confirmation (✓) before locking the submission.
 - On timer expiration (`handleTimeUp`), submission is executed immediately without blocking.
+
+## 5. Word Document (.docx) Parser & Offline Mark Entries
+- **Word Parser Endpoint**: `POST /api/exams/parse_doc` accepts `.docx` file uploads and extracts questions, MCQ options, and keys via Apache POI.
+- **Offline Mark Entries**:
+  - Components: `ExamEntriesComponent` & `ExamEntriesMobileComponent` (`frontend/src/app/features/exams/entries/`)
+  - Tables: `exam_entries` (paper test details) and `exam_entry_student_results` (individual student test marks).
+  - Used for recording offline classroom physical exam scores with grade distribution.
+
+## 6. Fast Diagnostic Commands
+```powershell
+# Check exam metadata and question counts
+& "C:\Program Files\MySQL\MySQL Server 26.7\bin\mysql.exe" -u root -pmuthu institute_db -e "SELECT id, title, total_marks, duration_minutes FROM exams WHERE id = <EXAM_ID>;"
+
+# Inspect questions and types
+& "C:\Program Files\MySQL\MySQL Server 26.7\bin\mysql.exe" -u root -pmuthu institute_db -e "SELECT id, question_type, marks, LEFT(question_text, 40) AS preview FROM exam_questions WHERE exam_id = <EXAM_ID> ORDER BY id ASC;"
+```

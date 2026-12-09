@@ -844,6 +844,10 @@
                 </p>
             </div>
             <div class="flex items-center gap-3">
+                <button (click)="convertToExamEntry()" [disabled]="isConverting"
+                    class="px-5 py-3 bg-primary-600 hover:bg-primary-700 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all shadow-md shadow-primary-500/20 flex items-center gap-2 disabled:opacity-50">
+                    <span>📑</span> {{ isConverting ? 'Converting...' : 'Convert to Exam Entries' }}
+                </button>
                 <button (click)="toggleResultsView('pending')" *ngIf="resultsView === 'graded'"
                     class="px-6 py-3 bg-amber-50 text-amber-600 text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-amber-100 transition-all border border-amber-100/50">
                     ⚠️ View Pending ({{ pendingAssignments.length }})
